@@ -769,11 +769,20 @@
             lines.push('');
             if (mode === 'ask_first') {
                 lines.push('INSTRUKSI DISKUSI:');
-                lines.push('1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 2 sampai 4 pertanyaan singkat untuk menentukan pain point utama, sudut pandang hook Slide 1, jumlah slide carousel, dan target CTA.');
-                lines.push('2. Setelah diskusi selesai, tuliskan hasil akhirnya dalam SATU blok kode JSON murni (```json ... ```) dengan struktur:');
+                lines.push('1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 3 sampai 5 pertanyaan singkat untuk menyepakati: (a) pain point utama & sudut pandang hook Slide 1, (b) jumlah slide carousel, (c) target CTA, serta (d) PALET WARNA & GAYA VISUAL yang akan dipakai seragam di semua slide.');
+                lines.push('2. Setelah diskusi selesai dan warna disepakati, tuliskan hasil akhirnya dalam SATU blok kode JSON murni (```json ... ```) dengan struktur:');
                 lines.push('   {');
                 lines.push('     "judul": "Judul Konten Carousel",');
                 lines.push('     "caption": "Teks caption lengkap siap posting + CTA + hashtag",');
+                lines.push('     "desain": {');
+                lines.push('       "tema": "Nama Tema Visual yang Disepakati",');
+                lines.push('       "latar": "#HEX_LATAR",');
+                lines.push('       "kartu": "#HEX_KARTU",');
+                lines.push('       "teks_utama": "#HEX_TEKS_UTAMA",');
+                lines.push('       "teks_sekunder": "#HEX_TEKS_SEKUNDER",');
+                lines.push('       "aksen": "#HEX_AKSEN",');
+                lines.push('       "catatan_gaya": "Aturan gaya visual konsisten untuk semua slide"');
+                lines.push('     },');
                 lines.push('     "carousel": [');
                 lines.push('       { "slide": 1, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." },');
                 lines.push('       { "slide": 2, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." }');
@@ -781,7 +790,7 @@
                 lines.push('   }');
             } else {
                 lines.push('INSTRUKSI OUTPUT:');
-                lines.push('Hasilkan rencana konten carousel lengkap dalam SATU blok kode JSON murni (```json ... ```) dengan key "judul", "caption", dan array "carousel" (berisi objek per slide: "slide", "judul_slide", "subjudul", "poin_bahasan", "catatan_visual").');
+                lines.push('Hasilkan rencana konten carousel lengkap dalam SATU blok kode JSON murni (```json ... ```) dengan key "judul", "caption", "desain" (berisi "tema", "latar", "kartu", "teks_utama", "teks_sekunder", "aksen", "catatan_gaya" dengan kode hex konsisten), dan array "carousel" (berisi objek per slide: "slide", "judul_slide", "subjudul", "poin_bahasan", "catatan_visual").');
             }
         } else if (mode === 'ask_first') {
             lines.push('INSTRUKSI DISKUSI:');
@@ -939,8 +948,17 @@
         const product = getSelectedProduct();
         const prodName = product ? product.name : 'Produk Contoh';
         const sample = {
-            judul: `3 Alasan Memilih ${prodName}`,
+            judul: `Masih Jualan ${prodName} Lewat Chat Satu-Satu?`,
             caption: `Masih ragu memilih ${prodName}? Geser slide di atas untuk lihat detail keunggulannya. Hubungi kami sekarang untuk penawaran hari ini! #${prodName.replace(/[^a-zA-Z0-9]/g, '')}`,
+            desain: {
+                tema: 'Editorial Gelap Kontras Tinggi',
+                latar: '#0F172A',
+                kartu: '#1E293B',
+                teks_utama: '#F8FAFC',
+                teks_sekunder: '#CBD5E1',
+                aksen: '#FACC15',
+                catatan_gaya: 'Sudut kartu 20px, padding 88px, garis aksen tipis, tanpa emoji.',
+            },
             carousel: [
                 {
                     slide: 1,
@@ -1227,16 +1245,92 @@ ${'</' + 'script>'}
         return slug || fallback;
     }
 
-    function getVisualStyleInstruction() {
-        const styleEl = $('#carousel-style-select');
-        const choice = styleEl ? styleEl.value : 'editorial_dark';
-        const presets = {
-            editorial_dark: 'Gaya "Editorial Gelap Kontras Tinggi": background #0F172A, kartu/panel #1E293B (border #334155), teks utama #F8FAFC, teks sekunder #CBD5E1, aksen utama #FACC15 (kuning emas).',
-            editorial_light: 'Gaya "Minimalis Terang": background #F7F5F0 (kertas hangat), kartu/panel #FFFFFF (border #E2DDD3), teks utama #18181B, teks sekunder #52525B, aksen utama #C2410C (terakota).',
-            bold_brand: 'Gaya "Modern Bold": background #172554 (biru malam dalam), kartu fokus #FFFFFF dengan teks kartu #0F172A, teks di atas background #F8FAFC, aksen utama #FBBF24.',
-            auto_brand: 'Pilih 1 palet warna profesional yang paling sesuai dengan karakter produk (maksimal 2 warna dasar + 1 warna aksen, kontras teks minimal 4.5:1) dan pertahankan konsistensinya untuk seluruh slide.',
+    const DESIGN_PRESETS = {
+        editorial_dark: {
+            tema: 'Editorial Gelap Kontras Tinggi',
+            latar: '#0F172A',
+            kartu: '#1E293B',
+            teks_utama: '#F8FAFC',
+            teks_sekunder: '#CBD5E1',
+            aksen: '#FACC15',
+            catatan_gaya: 'Sudut kartu 20px, padding 88px, aksen garis tipis, tanpa emoji.',
+        },
+        editorial_light: {
+            tema: 'Minimalis Terang',
+            latar: '#F7F5F0',
+            kartu: '#FFFFFF',
+            teks_utama: '#18181B',
+            teks_sekunder: '#52525B',
+            aksen: '#C2410C',
+            catatan_gaya: 'Gaya kertas bersih, border kartu 1.5px #E2DDD3, padding 88px, tanpa emoji.',
+        },
+        bold_brand: {
+            tema: 'Modern Bold',
+            latar: '#172554',
+            kartu: '#FFFFFF',
+            teks_utama: '#F8FAFC',
+            teks_sekunder: '#CBD5E1',
+            aksen: '#FBBF24',
+            catatan_gaya: 'Background biru malam dalam dengan kartu putih bersih (teks di dalam kartu #0F172A), padding 88px.',
+        },
+    };
+
+    function getActiveDesignBrief(content) {
+        const fromJson = (content && content.design && typeof content.design === 'object') ? content.design : {};
+        const fallback = DESIGN_PRESETS.editorial_dark;
+        return {
+            tema: fromJson.tema || fromJson.gaya || fallback.tema,
+            latar: fromJson.latar || fromJson.background || fromJson.bg || fallback.latar,
+            kartu: fromJson.kartu || fromJson.card || fallback.kartu,
+            teks_utama: fromJson.teks_utama || fromJson.text_primary || fromJson.teks || fallback.teks_utama,
+            teks_sekunder: fromJson.teks_sekunder || fromJson.text_secondary || fallback.teks_sekunder,
+            aksen: fromJson.aksen || fromJson.accent || fallback.aksen,
+            catatan_gaya: fromJson.catatan_gaya || fromJson.gaya_visual || fallback.catatan_gaya,
         };
-        return presets[choice] || presets.editorial_dark;
+    }
+
+    function readDesignBriefFromInputs() {
+        return {
+            tema: ($('#design-tema')?.value || '').trim(),
+            latar: ($('#design-latar')?.value || '').trim(),
+            kartu: ($('#design-kartu')?.value || '').trim(),
+            teks_utama: ($('#design-teks-utama')?.value || '').trim(),
+            teks_sekunder: ($('#design-teks-sekunder')?.value || '').trim(),
+            aksen: ($('#design-aksen')?.value || '').trim(),
+            catatan_gaya: ($('#design-catatan')?.value || '').trim(),
+        };
+    }
+
+    function renderDesignSummarySwatches(brief) {
+        const host = $('#design-brief-summary-swatches');
+        if (!host) return;
+        host.innerHTML = '';
+
+        [brief.latar, brief.kartu, brief.teks_utama, brief.aksen].forEach((hex) => {
+            if (!hex) return;
+            const dot = document.createElement('span');
+            dot.className = 'design-swatch-dot';
+            dot.style.backgroundColor = hex;
+            dot.title = hex;
+            host.appendChild(dot);
+        });
+
+        const label = document.createElement('span');
+        label.textContent = `${brief.tema || 'Palet Kustom'} (${brief.latar} / ${brief.aksen})`;
+        host.appendChild(label);
+    }
+
+    function populateDesignBriefUI(content) {
+        const brief = getActiveDesignBrief(content);
+        $('#design-tema').value = brief.tema;
+        $('#design-latar').value = brief.latar;
+        $('#design-kartu').value = brief.kartu;
+        $('#design-teks-utama').value = brief.teks_utama;
+        $('#design-teks-sekunder').value = brief.teks_sekunder;
+        $('#design-aksen').value = brief.aksen;
+        $('#design-catatan').value = brief.catatan_gaya;
+        $('#carousel-style-select').value = '';
+        renderDesignSummarySwatches(brief);
     }
 
     function buildSlideDesignPrompt(product, content, slide, totalSlides) {
@@ -1248,7 +1342,20 @@ ${'</' + 'script>'}
                 : 'SLIDE ISI / EDUKASI (fokus 1 ide utama dengan keterbacaan tinggi)');
 
         const outline = slides.map((s) => `- Slide ${s.slide_index}: ${s.slide_title}`).join('\n');
-        const refSlide = slides.find((s) => s.slide_index !== slide.slide_index && s.has_html && s.html_code);
+        const refSlide = slides.find((s) => s.slide_index === 1 && s.slide_index !== slide.slide_index && s.has_html && s.html_code)
+            || slides.find((s) => s.slide_index !== slide.slide_index && s.has_html && s.html_code);
+
+        const inputBrief = readDesignBriefFromInputs();
+        const savedBrief = getActiveDesignBrief(content);
+        const brief = {
+            tema: inputBrief.tema || savedBrief.tema,
+            latar: inputBrief.latar || savedBrief.latar,
+            kartu: inputBrief.kartu || savedBrief.kartu,
+            teks_utama: inputBrief.teks_utama || savedBrief.teks_utama,
+            teks_sekunder: inputBrief.teks_sekunder || savedBrief.teks_sekunder,
+            aksen: inputBrief.aksen || savedBrief.aksen,
+            catatan_gaya: inputBrief.catatan_gaya || savedBrief.catatan_gaya,
+        };
 
         const lines = [
             `Buatkan kode desain visual untuk Carousel Slide ${slide.slide_index} dari ${totalSlides} (${slideRole}) pada konten "${content.title}" untuk produk "${product ? product.name : ''}".`,
@@ -1262,13 +1369,20 @@ ${'</' + 'script>'}
             `DETAIL BAHASAN SLIDE ${slide.slide_index} (${slide.slide_title}):`,
             slide.slide_summary || JSON.stringify(slide.slide_data || {}, null, 2),
             '',
-            'ARAHAN PALET & GAYA VISUAL:',
-            `- ${getVisualStyleInstruction()}`,
+            'DESAIN & WARNA YANG DISEPAKATI (WAJIB SAMA PERSIS DI SEMUA SLIDE — DILARANG GANTI WARNA):',
+            `- Tema: ${brief.tema}`,
+            `- Warna Latar Utama (Background): ${brief.latar}`,
+            `- Warna Kartu / Panel: ${brief.kartu}`,
+            `- Warna Teks Utama: ${brief.teks_utama}`,
+            `- Warna Teks Sekunder: ${brief.teks_sekunder}`,
+            `- Warna Aksen / Badge / Tombol: ${brief.aksen}`,
+            `- Catatan Gaya Konsisten: ${brief.catatan_gaya}`,
         ];
 
         if (refSlide) {
-            const snippet = refSlide.html_code.slice(0, 900);
-            lines.push(`- KONSISTENSI SERI: Ikuti gaya palet, tipografi, badge header, dan footer dari Slide ${refSlide.slide_index} yang sudah dibuat berikut ini:`);
+            const snippet = refSlide.html_code.slice(0, 2200);
+            lines.push('');
+            lines.push(`REFERENSI KONSISTENSI SERI (dari Slide ${refSlide.slide_index} yang sudah jadi — ikuti header, footer, padding, dan paletnya):`);
             lines.push('```javascript');
             lines.push(snippet);
             lines.push('```');
@@ -1284,7 +1398,7 @@ ${'</' + 'script>'}
         lines.push('   - Zona Konten Utama (mulai `let cursorY = 235;`, batas bawah wajib <= `1085`): Setiap elemen teks/kartu HARUS menggambar di `cursorY` lalu memajukan `cursorY += tinggiBlok + jarak` berdasarkan jumlah baris `wrapLines(...)`. DILARANG keras menaruh elemen dengan angka `y` statis terpisah yang berisiko menabrak judul/kartu!');
         lines.push('   - Auto-fit ukuran font: Jika judul/isi melampaui batas `1085`, perkecil font secara bertahap dalam loop sampai seluruh konten muat lega sebelum zona footer.');
         lines.push('   - Zona Footer (y: 1140..1262): Garis pemisah tipis di `y=1140`, teks ajakan geser / indikator halaman di kiri, dan panah vektor bersih di pojok kanan bawah (untuk slide terakhir ganti jadi badge CTA).');
-        lines.push('4. DILARANG KERAS: Emoji Unicode (🤔, 👉, 🔥, ✅) di `ctx.fillText`, grid titik-titik acak, lingkaran pojok tanpa fungsi, garis underline panjang penuh yang menabrak huruf turun (g/j/p/y), atau ilustrasi yang tumpang tindih dengan teks.');
+        lines.push('4. DILARANG KERAS: Mengubah kode warna hex yang disepakati, emoji Unicode (🤔, 👉, 🔥, ✅) di `ctx.fillText`, grid titik-titik acak, lingkaran pojok tanpa fungsi, garis underline panjang penuh yang menabrak huruf turun (g/j/p/y), atau ilustrasi yang tumpang tindih dengan teks.');
         lines.push('5. Gunakan font sistem `"Segoe UI", system-ui, -apple-system, sans-serif` dan JANGAN memuat gambar eksternal URL agar ekspor PNG 100% berhasil.');
 
         return lines.join('\n');
@@ -1316,6 +1430,7 @@ ${'</' + 'script>'}
         $('#carousel-progress-badge').textContent = `${readyCount} / ${total} slide siap`;
         $('#studio-caption-input').value = content.caption || '';
         $('#download-progress-status').textContent = '';
+        populateDesignBriefUI(content);
 
         // Render Slide Selector Bar (Focus ONE slide at a time)
         const selectorBar = $('#slide-selector-bar');
@@ -1669,6 +1784,43 @@ ${'</' + 'script>'}
             });
             await loadWorkspace();
             showToast('Caption berhasil disimpan.');
+        } catch (err) {
+            showToast(err.message);
+        }
+    });
+
+    $('#carousel-style-select').addEventListener('change', (e) => {
+        const preset = DESIGN_PRESETS[e.target.value];
+        if (!preset) return;
+        $('#design-tema').value = preset.tema;
+        $('#design-latar').value = preset.latar;
+        $('#design-kartu').value = preset.kartu;
+        $('#design-teks-utama').value = preset.teks_utama;
+        $('#design-teks-sekunder').value = preset.teks_sekunder;
+        $('#design-aksen').value = preset.aksen;
+        $('#design-catatan').value = preset.catatan_gaya;
+        renderDesignSummarySwatches(preset);
+    });
+
+    ['#design-tema', '#design-latar', '#design-kartu', '#design-teks-utama', '#design-teks-sekunder', '#design-aksen', '#design-catatan'].forEach((sel) => {
+        $(sel).addEventListener('input', () => {
+            renderDesignSummarySwatches(readDesignBriefFromInputs());
+        });
+    });
+
+    $('#save-design-brief-btn').addEventListener('click', async () => {
+        const content = getSelectedContent();
+        if (!content) return;
+        try {
+            await apiRequest('update_content_design', {
+                method: 'POST',
+                body: {
+                    id: content.id,
+                    design: readDesignBriefFromInputs(),
+                },
+            });
+            await loadWorkspace();
+            showToast('Kesepakatan warna & gaya disimpan untuk seluruh slide.');
         } catch (err) {
             showToast(err.message);
         }

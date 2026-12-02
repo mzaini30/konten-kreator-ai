@@ -239,6 +239,19 @@ switch ($action) {
         }
         json_response(['ok' => true, 'content' => $res['content']]);
 
+    case 'update_content_design':
+        $user = current_user();
+        if (!$user) {
+            json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
+        }
+        $contentId = (int) ($input['id'] ?? 0);
+        $design = isset($input['design']) && is_array($input['design']) ? $input['design'] : [];
+        $res = update_content_design((int) $user->id, $contentId, $design);
+        if (!$res['ok']) {
+            json_response(['ok' => false, 'error' => $res['error']], 422);
+        }
+        json_response(['ok' => true, 'content' => $res['content']]);
+
     case 'format_canvas_code':
     case 'format_html_code':
         $user = current_user();

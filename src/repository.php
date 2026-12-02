@@ -113,9 +113,22 @@ function extract_carousel_structure(?array $parsed): array
         }
     }
 
+    $design = [];
+    foreach (['desain', 'design', 'palet_warna', 'tema_desain', 'warna'] as $dk) {
+        if (!empty($parsed[$dk]) && is_array($parsed[$dk])) {
+            foreach ($parsed[$dk] as $k => $v) {
+                if (is_scalar($v)) {
+                    $design[(string) $k] = trim((string) $v);
+                }
+            }
+            break;
+        }
+    }
+
     return [
         'caption' => $caption,
         'detected_title' => $detectedTitle,
+        'design' => $design,
         'slides' => $slides,
     ];
 }
@@ -181,6 +194,7 @@ function content_to_array(object $content, ?string $productName = null, array $s
         'json_data' => (string) $content->json_data,
         'parsed_json' => $parsed,
         'caption' => $caption,
+        'design' => $structure['design'],
         'slides' => $slides,
         'created_at' => (string) $content->created_at,
         'updated_at' => (string) $content->updated_at,
@@ -453,6 +467,52 @@ function update_content_caption(int $userId, int $contentId, string $caption): a
         }
     }
     $content->caption_override = $trimmed;
+    $content->updated_at = now_iso();
+    R::store($content);
+
+    $product = get_user_product($userId, (int) $content->product_id);
+    $slidesGrouped = load_user_slides_grouped($userId);
+
+    return [
+        'ok' => true,
+        'content' => content_to_array(
+            $content,
+            $product ? (string) $product->name : '',
+            $slidesGrouped[$contentId] ?? []
+        ),
+    ];
+}
+
+/**
+ * Updates the agreed design brief / color palette stored inside the content JSON.
+ *
+ * @param array<string, mixed> $designInput
+ * @return array{ok: bool, content?: array<string, mixed>, error?: string}
+ */
+function update_content_design(int $userId, int $contentId, array $designInput): array
+{
+    $content = R::findOne('aicontent', 'id = ? AND user_id = ?', [$contentId, $userId]);
+    if (!$content) {
+        return ['ok' => false, 'error' => 'Data konten tidak ditemukan.'];
+    }
+
+    $cleanDesign = [];
+    foreach (['tema', 'latar', 'kartu', 'teks_utama', 'teks_sekunder', 'aksen', 'catatan_gaya'] as $key) {
+        $val = trim((string) ($designInput[$key] ?? ''));
+        if ($val !== '') {
+            $cleanDesign[$key] = $val;
+        }
+    }
+
+    $decoded = json_decode((string) $content->json_data, true);
+    if (!is_array($decoded)) {
+        $decoded = [];
+    }
+    $decoded['desain'] = $cleanDesign;
+    $pretty = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($pretty !== false) {
+        $content->json_data = $pretty;
+    }
     $content->updated_at = now_iso();
     R::store($content);
 

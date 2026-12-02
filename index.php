@@ -14,7 +14,7 @@ $csrf = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Studio Konten AI — Produk &amp; Carousel Canvas</title>
-    <link rel="stylesheet" href="assets/style.css?v=6">
+    <link rel="stylesheet" href="assets/style.css?v=7">
 </head>
 <body>
     <div id="app"
@@ -371,16 +371,61 @@ $csrf = csrf_token();
                                     <textarea id="studio-caption-input" rows="3" placeholder="Teks caption media sosial beserta CTA dan hashtag..."></textarea>
                                 </div>
 
-                                <div class="carousel-download-bar">
-                                    <div class="style-picker-wrap">
-                                        <label for="carousel-style-select">Gaya Visual Prompt:</label>
-                                        <select id="carousel-style-select">
-                                            <option value="editorial_dark">Editorial Gelap (Navy + Emas)</option>
-                                            <option value="editorial_light">Minimalis Terang (Kertas + Terakota)</option>
-                                            <option value="bold_brand">Modern Bold (Biru Dalam + Kartu Terang)</option>
-                                            <option value="auto_brand">Sesuai Karakter Produk</option>
-                                        </select>
+                                <details id="design-brief-box" class="design-brief-box">
+                                    <summary>
+                                        <span>Kesepakatan Warna &amp; Gaya Antar Slide:</span>
+                                        <span id="design-brief-summary-swatches" class="design-swatch-strip"></span>
+                                    </summary>
+                                    <div class="design-brief-body">
+                                        <div class="design-preset-row">
+                                            <label for="carousel-style-select">Terapkan Preset Cepat:</label>
+                                            <select id="carousel-style-select">
+                                                <option value="">-- Pilih Preset Warna --</option>
+                                                <option value="editorial_dark">Editorial Gelap (Navy + Emas)</option>
+                                                <option value="editorial_light">Minimalis Terang (Kertas + Terakota)</option>
+                                                <option value="bold_brand">Modern Bold (Biru Dalam + Kartu Terang)</option>
+                                            </select>
+                                        </div>
+
+                                        <div class="design-fields-grid">
+                                            <div class="field">
+                                                <label for="design-latar">Warna Latar</label>
+                                                <input id="design-latar" type="text" placeholder="#0F172A">
+                                            </div>
+                                            <div class="field">
+                                                <label for="design-kartu">Warna Kartu</label>
+                                                <input id="design-kartu" type="text" placeholder="#1E293B">
+                                            </div>
+                                            <div class="field">
+                                                <label for="design-teks-utama">Teks Utama</label>
+                                                <input id="design-teks-utama" type="text" placeholder="#F8FAFC">
+                                            </div>
+                                            <div class="field">
+                                                <label for="design-teks-sekunder">Teks Sekunder</label>
+                                                <input id="design-teks-sekunder" type="text" placeholder="#CBD5E1">
+                                            </div>
+                                            <div class="field">
+                                                <label for="design-aksen">Warna Aksen</label>
+                                                <input id="design-aksen" type="text" placeholder="#FACC15">
+                                            </div>
+                                            <div class="field">
+                                                <label for="design-tema">Nama Tema</label>
+                                                <input id="design-tema" type="text" placeholder="Editorial Gelap">
+                                            </div>
+                                            <div class="field span-2">
+                                                <label for="design-catatan">Catatan Gaya Konsisten</label>
+                                                <input id="design-catatan" type="text" placeholder="contoh: Sudut kartu 20px, padding 88px, tanpa emoji">
+                                            </div>
+                                        </div>
+
+                                        <div class="form-footer">
+                                            <span class="muted-inline">Semua slide memakai warna di atas agar konsisten dari Slide 1 sampai selesai.</span>
+                                            <button type="button" id="save-design-brief-btn" class="btn btn-primary btn-sm">Simpan Kesepakatan Desain</button>
+                                        </div>
                                     </div>
+                                </details>
+
+                                <div class="carousel-download-bar">
                                     <button type="button" id="download-all-carousel-btn" class="btn btn-primary">
                                         Download Semua Gambar Carousel + Caption
                                     </button>
@@ -473,6 +518,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js?v=8"></script>
+    <script src="assets/app.js?v=9"></script>
 </body>
 </html>
