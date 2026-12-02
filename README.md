@@ -1,14 +1,16 @@
 # Studio Konten AI
 
-Aplikasi web berbasis PHP dan RedBeanPHP untuk mengelola detail produk, menyusun prompt ke Claude atau ChatGPT, dan menyimpan hasilnya dalam format JSON.
+Aplikasi web berbasis PHP dan RedBeanPHP untuk mengelola detail produk lewat wawancara AI, menyusun rencana konten carousel bersama Claude atau ChatGPT, mengolah desain canvas HTML per slide, lalu mengunduh seluruh gambar PNG carousel beserta teks caption.
 
-## Fitur Utama
+## Alur Kerja Utama
 
-- **Autentikasi Username & Password**: Daftar akun, masuk, keluar, dan ubah password menggunakan session PHP dan `password_hash`.
-- **Kelola Detail Produk**: Simpan nama produk, kategori, harga/penawaran, target audiens, keunggulan utama (USP), gaya bahasa, deskripsi, dan CTA.
-- **Prompt Studio ke Claude & ChatGPT**: Susun prompt otomatis dari detail produk dengan mode tanya detail terlebih dahulu atau langsung JSON, lalu buka langsung ke Claude (`claude.ai/new`) atau ChatGPT (`chatgpt.com`).
-- **Arsip Konten JSON**: Validasi, ekstrak dari blok kode markdown, rapikan, pratinjau secara terstruktur maupun raw JSON, salin, atau unduh sebagai berkas `.json`.
-- **Database RedBeanPHP**: Menggunakan `gabordemooij/redbean` (`dev-master`) dengan SQLite (`storage/app.sqlite`) secara bawaan.
+1. **Autentikasi Username & Password**: Daftar akun, masuk, keluar, dan ubah password menggunakan session PHP dan `password_hash`.
+2. **Buat Produk via Wawancara AI**: Pilih tombol **Claude** atau **ChatGPT** agar AI mewawancarai Anda terkait detail produk, lalu simpan hasil kotak kode (JSON maupun deskriptif) ke akun Anda.
+3. **Diskusi Konten Carousel (JSON)**: Diskusikan ide konten carousel dengan Claude atau ChatGPT berdasarkan detail produk, lalu simpan hasil JSON yang berisi `judul`, `caption`, dan daftar slide `carousel` (`1..N`).
+4. **Desain Canvas HTML per Carousel & Multiple Download**:
+   - Setiap slide carousel memiliki tombol ke **Claude** dan **ChatGPT** untuk menghasilkan kode desain `<canvas>` HTML mandiri (`1080x1350`).
+   - Tempel dan simpan kode HTML per slide untuk melihat pratinjau langsung serta mengekspornya ke PNG di browser (`<iframe sandbox="allow-scripts">`).
+   - Klik **Download Semua Gambar Carousel + Caption** untuk mengunduh seluruh slide PNG dan berkas `caption.txt` secara beruntun (*multiple download*).
 
 ## Menjalankan Secara Lokal
 

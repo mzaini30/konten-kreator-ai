@@ -186,3 +186,35 @@ function normalize_product_detail_input(string $raw): array
         'detected_name' => $detectedName,
     ];
 }
+
+/**
+ * Unwraps optional markdown code fences around HTML canvas code.
+ *
+ * @return array{ok: bool, html?: string, error?: string}
+ */
+function normalize_html_code_input(string $raw): array
+{
+    $trimmed = trim($raw);
+    if ($trimmed === '') {
+        return ['ok' => false, 'error' => 'Kode HTML canvas tidak boleh kosong.'];
+    }
+
+    $unwrapped = $trimmed;
+    if (preg_match('/^```(?:html|htm)?\s*\R([\s\S]*?)\R```$/i', $trimmed, $matches)) {
+        $unwrapped = trim($matches[1]);
+    } elseif (preg_match('/```(?:html|htm)?\s*\R([\s\S]*?)\R```/i', $trimmed, $matches)) {
+        $candidate = trim($matches[1]);
+        if ($candidate !== '') {
+            $unwrapped = $candidate;
+        }
+    }
+
+    if ($unwrapped === '' || strpos($unwrapped, '<') === false || strpos($unwrapped, '>') === false) {
+        return ['ok' => false, 'error' => 'Kode yang ditempel tidak terlihat seperti kode HTML yang valid.'];
+    }
+
+    return [
+        'ok' => true,
+        'html' => $unwrapped,
+    ];
+}

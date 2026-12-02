@@ -14,7 +14,7 @@ $csrf = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Studio Konten AI — Produk &amp; Arsip JSON</title>
-    <link rel="stylesheet" href="assets/style.css?v=3">
+    <link rel="stylesheet" href="assets/style.css?v=4">
 </head>
 <body>
     <div id="app"
@@ -211,48 +211,48 @@ $csrf = csrf_token();
                                 </form>
                             </section>
 
-                            <!-- Card 2: Prompt Builder & Pilihan AI (Claude / ChatGPT) -->
+                            <!-- Card 2: Diskusi Konten Carousel & Pilihan AI (Claude / ChatGPT) -->
                             <section id="ai-prompt-panel" class="panel">
                                 <div class="panel-header">
                                     <div>
                                         <span class="step-label">Langkah 2</span>
-                                        <h2>Tanya Detail Prompt ke Claude atau ChatGPT</h2>
+                                        <h2>Diskusi Konten Carousel ke Claude atau ChatGPT</h2>
                                     </div>
                                 </div>
 
                                 <div id="no-product-notice" class="empty-inline">
-                                    Simpan atau pilih salah satu produk terlebih dahulu untuk menyusun prompt otomatis dan mengirimkannya ke Claude atau ChatGPT.
+                                    Simpan atau pilih salah satu produk terlebih dahulu untuk berdiskusi dan menyusun rencana konten carousel bersama Claude atau ChatGPT.
                                 </div>
 
                                 <div id="prompt-builder-body" class="hidden">
                                     <div class="form-grid">
                                         <div class="field">
-                                            <label for="prompt-goal">Tujuan Konten</label>
+                                            <label for="prompt-goal">Jenis Konten</label>
                                             <select id="prompt-goal">
-                                                <option value="interview_strategy">Strategi &amp; Ide Konten (Tanya Detail)</option>
+                                                <option value="carousel_plan">Konten Carousel (Slide 1 s/d Selesai + Caption)</option>
+                                                <option value="interview_strategy">Strategi &amp; Ide Konten Umum</option>
                                                 <option value="short_video">Script Video Pendek (Reels / TikTok)</option>
-                                                <option value="social_caption">Caption &amp; Carousel Media Sosial</option>
                                                 <option value="landing_copy">Copywriting Penawaran / Landing Page</option>
                                                 <option value="custom">Prompt Kustom</option>
                                             </select>
                                         </div>
 
                                         <div class="field">
-                                            <label for="prompt-mode">Alur Interaksi AI</label>
+                                            <label for="prompt-mode">Alur Diskusi AI</label>
                                             <select id="prompt-mode">
-                                                <option value="ask_first">Tanya detail lanjutan dulu, lalu buat JSON</option>
+                                                <option value="ask_first">Diskusi &amp; tanya detail dulu, lalu buat JSON</option>
                                                 <option value="direct_json">Langsung hasilkan output JSON</option>
                                             </select>
                                         </div>
 
                                         <div class="field span-2">
-                                            <label for="prompt-extra">Instruksi Tambahan / Fokus Kampanye (Opsional)</label>
-                                            <input id="prompt-extra" type="text" placeholder="contoh: Fokus promo gajian untuk 5 konten Instagram minggu ini">
+                                            <label for="prompt-extra">Instruksi Tambahan / Jumlah Slide / Topik (Opsional)</label>
+                                            <input id="prompt-extra" type="text" placeholder="contoh: Buat 6 slide carousel edukasi untuk Instagram, fokus promo gajian">
                                         </div>
 
                                         <div class="field span-2">
                                             <div class="label-row">
-                                                <label for="prompt-preview">Pratinjau Prompt (dapat diedit langsung)</label>
+                                                <label for="prompt-preview">Pratinjau Prompt Diskusi (dapat diedit langsung)</label>
                                                 <div class="label-actions">
                                                     <button type="button" id="reset-prompt-btn" class="btn-link">Susun Ulang</button>
                                                     <button type="button" id="copy-prompt-btn" class="btn-link">Salin Prompt</button>
@@ -260,42 +260,42 @@ $csrf = csrf_token();
                                             </div>
                                             <textarea id="prompt-preview" rows="9" class="mono-input"></textarea>
                                             <small class="field-hint">
-                                                Saat Anda memilih Claude atau ChatGPT, prompt otomatis disalin ke clipboard dan dibuka di tab baru. Jika prompt sangat panjang, cukup tempel (`Ctrl+V`) di kolom chat AI.
+                                                Saat Anda memilih Claude atau ChatGPT, prompt otomatis disalin ke clipboard dan dibuka di tab baru.
                                             </small>
                                         </div>
                                     </div>
 
                                     <div class="ai-launch-bar">
                                         <button type="button" id="open-claude-btn" class="btn btn-claude">
-                                            Buka di Claude
+                                            Diskusi di Claude
                                         </button>
                                         <button type="button" id="open-chatgpt-btn" class="btn btn-chatgpt">
-                                            Buka di ChatGPT
+                                            Diskusi di ChatGPT
                                         </button>
                                     </div>
                                 </div>
                             </section>
 
-                            <!-- Card 3: Simpan Hasil JSON -->
+                            <!-- Card 3: Simpan Hasil Rencana Konten (JSON) -->
                             <section id="save-json-panel" class="panel">
                                 <div class="panel-header">
                                     <div>
                                         <span class="step-label">Langkah 3</span>
-                                        <h2 id="content-form-heading">Simpan Hasil Konten (JSON)</h2>
+                                        <h2 id="content-form-heading">Simpan Hasil Rencana Konten (JSON)</h2>
                                     </div>
                                     <button type="button" id="cancel-edit-content-btn" class="btn btn-ghost btn-sm hidden">Batal Edit</button>
                                 </div>
 
                                 <div id="no-product-json-notice" class="empty-inline">
-                                    Pilih produk yang sudah disimpan untuk mulai menempel dan menyimpan hasil JSON dari Claude atau ChatGPT.
+                                    Pilih produk yang sudah disimpan untuk menempel hasil JSON rencana carousel &amp; caption dari Claude atau ChatGPT.
                                 </div>
 
                                 <form id="content-form" class="form-grid hidden">
                                     <input type="hidden" id="content-id" value="">
 
                                     <div class="field">
-                                        <label for="content-title">Judul Hasil Konten <span class="req">*</span></label>
-                                        <input id="content-title" type="text" placeholder="contoh: 5 Ide Reels Promo Gajian" required>
+                                        <label for="content-title">Judul Konten <span class="muted-inline">(otomatis dari JSON jika ada)</span></label>
+                                        <input id="content-title" type="text" placeholder="contoh: 5 Kesalahan Minum Kopi Pagi">
                                     </div>
 
                                     <div class="field">
@@ -316,30 +316,65 @@ $csrf = csrf_token();
                                         <div class="label-row">
                                             <label for="content-json">Hasil JSON dari AI <span class="req">*</span></label>
                                             <div class="label-actions">
-                                                <button type="button" id="sample-json-btn" class="btn-link">Isi Contoh JSON</button>
+                                                <button type="button" id="sample-json-btn" class="btn-link">Isi Contoh JSON Carousel</button>
                                                 <button type="button" id="format-json-btn" class="btn-link">Ekstrak &amp; Rapikan JSON</button>
                                             </div>
                                         </div>
-                                        <textarea id="content-json" rows="10" class="mono-input" placeholder='Tempel output JSON dari Claude atau ChatGPT di sini (boleh termasuk blok ```json ... ```).' required></textarea>
+                                        <textarea id="content-json" rows="10" class="mono-input" placeholder='Tempel JSON berisi "caption" dan array "carousel" (slide 1 s/d selesai) dari Claude atau ChatGPT di sini.' required></textarea>
                                         <div id="json-live-status" class="json-status"></div>
                                     </div>
 
                                     <div class="form-footer span-2">
                                         <div id="content-save-status" class="status-inline" role="status"></div>
-                                        <button type="submit" id="save-content-btn" class="btn btn-primary">Simpan Hasil JSON</button>
+                                        <button type="submit" id="save-content-btn" class="btn btn-primary">Simpan Rencana JSON</button>
                                     </div>
                                 </form>
                             </section>
 
-                            <!-- Card 4: Konten JSON Produk Ini -->
+                            <!-- Card 4: Daftar Konten JSON Produk Ini -->
                             <section id="product-contents-panel" class="panel hidden">
                                 <div class="panel-header">
                                     <div>
                                         <span class="step-label">Tersimpan</span>
-                                        <h2>Hasil JSON untuk Produk Ini</h2>
+                                        <h2>Konten JSON untuk Produk Ini</h2>
                                     </div>
                                 </div>
                                 <div id="product-contents-list" class="content-cards"></div>
+                            </section>
+
+                            <!-- Card 5: Studio Desain Canvas HTML per Carousel & Download -->
+                            <section id="carousel-studio-panel" class="panel hidden">
+                                <div class="panel-header">
+                                    <div>
+                                        <span class="step-label">Langkah 4 — Desain Carousel &amp; Unduh</span>
+                                        <h2 id="carousel-studio-title">Studio Desain Carousel</h2>
+                                    </div>
+                                    <span id="carousel-progress-badge" class="format-badge">0 / 0 slide siap</span>
+                                </div>
+
+                                <div class="alert alert-warning" role="note">
+                                    <strong>Peringatan Multiple Download:</strong> Tombol unduh di bawah akan mengunduh beberapa berkas sekaligus (semua gambar PNG carousel + berkas <code>caption.txt</code>). Pastikan izin <strong>multiple downloads / unduhan beruntun</strong> diaktifkan jika browser memunculkan notifikasi izin atau pemblokiran di address bar.
+                                </div>
+
+                                <div class="caption-studio-box">
+                                    <div class="label-row">
+                                        <label for="studio-caption-input">Teks Caption (akan ikut diunduh sebagai <code>caption.txt</code>)</label>
+                                        <div class="label-actions">
+                                            <button type="button" id="copy-caption-btn" class="btn-link">Salin Caption</button>
+                                            <button type="button" id="save-caption-btn" class="btn-link">Simpan Caption</button>
+                                        </div>
+                                    </div>
+                                    <textarea id="studio-caption-input" rows="4" placeholder="Teks caption media sosial beserta CTA dan hashtag..."></textarea>
+                                </div>
+
+                                <div class="carousel-download-bar">
+                                    <button type="button" id="download-all-carousel-btn" class="btn btn-primary">
+                                        Download Semua Gambar Carousel + Caption
+                                    </button>
+                                    <span id="download-progress-status" class="status-inline" role="status"></span>
+                                </div>
+
+                                <div id="carousel-slides-list" class="carousel-slides-list"></div>
                             </section>
                         </div>
                     </div>
@@ -421,6 +456,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js?v=3"></script>
+    <script src="assets/app.js?v=4"></script>
 </body>
 </html>

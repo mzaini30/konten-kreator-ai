@@ -226,6 +226,53 @@ switch ($action) {
         }
         json_response(['ok' => true]);
 
+    case 'update_content_caption':
+        $user = current_user();
+        if (!$user) {
+            json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
+        }
+        $contentId = (int) ($input['id'] ?? 0);
+        $caption = (string) ($input['caption'] ?? '');
+        $res = update_content_caption((int) $user->id, $contentId, $caption);
+        if (!$res['ok']) {
+            json_response(['ok' => false, 'error' => $res['error']], 422);
+        }
+        json_response(['ok' => true, 'content' => $res['content']]);
+
+    case 'format_html_code':
+        $user = current_user();
+        if (!$user) {
+            json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
+        }
+        $check = normalize_html_code_input((string) ($input['html_code'] ?? ''));
+        if (!$check['ok']) {
+            json_response(['ok' => false, 'error' => $check['error']], 422);
+        }
+        json_response(['ok' => true, 'html_code' => $check['html']]);
+
+    case 'save_slide_html':
+        $user = current_user();
+        if (!$user) {
+            json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
+        }
+        $res = save_slide_html((int) $user->id, $input);
+        if (!$res['ok']) {
+            json_response(['ok' => false, 'error' => $res['error']], 422);
+        }
+        json_response(['ok' => true, 'content' => $res['content']]);
+
+    case 'delete_slide_html':
+        $user = current_user();
+        if (!$user) {
+            json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
+        }
+        $contentId = (int) ($input['aicontent_id'] ?? 0);
+        $slideIndex = (int) ($input['slide_index'] ?? 0);
+        if (!delete_slide_html((int) $user->id, $contentId, $slideIndex)) {
+            json_response(['ok' => false, 'error' => 'Desain HTML carousel tidak ditemukan.'], 404);
+        }
+        json_response(['ok' => true]);
+
     default:
         json_response(['ok' => false, 'error' => 'Aksi tidak dikenal.'], 400);
 }
