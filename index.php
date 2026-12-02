@@ -14,7 +14,7 @@ $csrf = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Studio Konten AI — Produk &amp; Carousel Canvas</title>
-    <link rel="stylesheet" href="assets/style.css?v=5">
+    <link rel="stylesheet" href="assets/style.css?v=6">
 </head>
 <body>
     <div id="app"
@@ -372,6 +372,15 @@ $csrf = csrf_token();
                                 </div>
 
                                 <div class="carousel-download-bar">
+                                    <div class="style-picker-wrap">
+                                        <label for="carousel-style-select">Gaya Visual Prompt:</label>
+                                        <select id="carousel-style-select">
+                                            <option value="editorial_dark">Editorial Gelap (Navy + Emas)</option>
+                                            <option value="editorial_light">Minimalis Terang (Kertas + Terakota)</option>
+                                            <option value="bold_brand">Modern Bold (Biru Dalam + Kartu Terang)</option>
+                                            <option value="auto_brand">Sesuai Karakter Produk</option>
+                                        </select>
+                                    </div>
                                     <button type="button" id="download-all-carousel-btn" class="btn btn-primary">
                                         Download Semua Gambar Carousel + Caption
                                     </button>
@@ -464,6 +473,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js?v=7"></script>
+    <script src="assets/app.js?v=8"></script>
 </body>
 </html>

@@ -760,10 +760,12 @@
         lines.push('');
 
         if (goal === 'carousel_plan') {
-            lines.push('ATURAN COPYWRITING CAROUSEL:');
-            lines.push('- Slide 1 (Cover): Gunakan hook yang tajam & memicu rasa penasaran atau pain point nyata audiens (maksimal 6–8 kata, bukan judul artikel biasa) + sub-hook singkat 1 kalimat.');
-            lines.push('- Slide isi: Ringkas dan padat (maksimal 1–2 poin inti per slide agar mudah dibaca di kanvas 1080x1350).');
-            lines.push('- Hindari emoji di judul/isi slide (cukup di teks caption bila diperlukan).');
+            lines.push('ATURAN COPYWRITING CAROUSEL (WAJIB DIPATUHI):');
+            lines.push('- Slide 1 (Cover Hook): DILARANG pakai judul normatif seperti "3 Tanda..." atau "Tips Memilih...". Gunakan hook yang langsung menampar pain point, rasa rugi, atau kontras tajam (maksimal 6–8 kata, contoh pola: "Capek Balas Chat Tanya Harga Berulang Kali?" atau "Masih Kirim Foto Produk Satu-Satu di Chat?"), ditambah "subjudul" singkat (1 kalimat yang menjembatani rasa penasaran ke Slide 2).');
+            lines.push('- Slide Isi (Slide 2 s/d sebelum terakhir): Judul slide maks 6 kata, poin bahasan padat & scannable (maks 25 kata total agar huruf besar dan mudah dibaca di HP).');
+            lines.push('- Slide Terakhir (Penutup): Fokus 1 ajakan CTA yang jelas sesuai CTA produk.');
+            lines.push('- "catatan_visual": Deskripsikan tata letak kartu/tipografi bersih (JANGAN minta ikon/ilustrasi mengambang yang menumpuk teks).');
+            lines.push('- DILARANG memakai emoji di dalam "judul_slide", "subjudul", atau "poin_bahasan" (emoji hanya boleh di field "caption" bila diperlukan).');
             lines.push('');
             if (mode === 'ask_first') {
                 lines.push('INSTRUKSI DISKUSI:');
@@ -1225,26 +1227,66 @@ ${'</' + 'script>'}
         return slug || fallback;
     }
 
+    function getVisualStyleInstruction() {
+        const styleEl = $('#carousel-style-select');
+        const choice = styleEl ? styleEl.value : 'editorial_dark';
+        const presets = {
+            editorial_dark: 'Gaya "Editorial Gelap Kontras Tinggi": background #0F172A, kartu/panel #1E293B (border #334155), teks utama #F8FAFC, teks sekunder #CBD5E1, aksen utama #FACC15 (kuning emas).',
+            editorial_light: 'Gaya "Minimalis Terang": background #F7F5F0 (kertas hangat), kartu/panel #FFFFFF (border #E2DDD3), teks utama #18181B, teks sekunder #52525B, aksen utama #C2410C (terakota).',
+            bold_brand: 'Gaya "Modern Bold": background #172554 (biru malam dalam), kartu fokus #FFFFFF dengan teks kartu #0F172A, teks di atas background #F8FAFC, aksen utama #FBBF24.',
+            auto_brand: 'Pilih 1 palet warna profesional yang paling sesuai dengan karakter produk (maksimal 2 warna dasar + 1 warna aksen, kontras teks minimal 4.5:1) dan pertahankan konsistensinya untuk seluruh slide.',
+        };
+        return presets[choice] || presets.editorial_dark;
+    }
+
     function buildSlideDesignPrompt(product, content, slide, totalSlides) {
+        const slides = Array.isArray(content.slides) ? content.slides : [];
+        const slideRole = slide.slide_index === 1
+            ? 'COVER / HOOK UTAMA (harus langsung menghentikan scroll dengan tipografi besar & sub-hook jelas)'
+            : (slide.slide_index === totalSlides
+                ? 'SLIDE PENUTUP & CTA (fokus ajakan bertindak yang jelas dan meyakinkan)'
+                : 'SLIDE ISI / EDUKASI (fokus 1 ide utama dengan keterbacaan tinggi)');
+
+        const outline = slides.map((s) => `- Slide ${s.slide_index}: ${s.slide_title}`).join('\n');
+        const refSlide = slides.find((s) => s.slide_index !== slide.slide_index && s.has_html && s.html_code);
+
         const lines = [
-            `Buatkan kode desain visual untuk Carousel Slide ${slide.slide_index} dari ${totalSlides} pada konten berjudul "${content.title}" untuk produk "${product ? product.name : ''}".`,
+            `Buatkan kode desain visual untuk Carousel Slide ${slide.slide_index} dari ${totalSlides} (${slideRole}) pada konten "${content.title}" untuk produk "${product ? product.name : ''}".`,
             '',
             'IDENTITAS PRODUK:',
             product ? product.detail_content : '',
             '',
+            'ALUR KESELURUHAN SLIDE (untuk konsistensi seri):',
+            outline,
+            '',
             `DETAIL BAHASAN SLIDE ${slide.slide_index} (${slide.slide_title}):`,
             slide.slide_summary || JSON.stringify(slide.slide_data || {}, null, 2),
             '',
-            'ATURAN KODE & TATA LETAK CANVAS JAVASCRIPT (WAJIB DIPATUHI):',
-            '1. Berikan HANYA kode JavaScript murni di dalam SATU blok kode ```javascript ... ```. JANGAN sertakan tag HTML apa pun (tanpa <!DOCTYPE>, <html>, <head>, <body>, <style>, atau <script>).',
-            '2. Elemen <canvas id="canvas" width="1080" height="1350"></canvas> serta variabel `canvas` dan `ctx = canvas.getContext(\'2d\')` sudah tersedia otomatis.',
-            `3. PEMBAGIAN ZONA ANTI-TABRAKAN (1080x1350, padding 88px):`,
-            `   - Zona Header (y: 88..170): Badge nomor slide (${slide.slide_index}/${totalSlides}) + nama/kategori singkat.`,
-            '   - Zona Konten Utama (y: 230..1060): Hitung posisi `y` secara DINAMIS (`cursorY += ...`) berdasarkan tinggi baris hasil `wrapLines`, bukan angka `y` terpisah yang bisa menabrak! Sebar konten secara seimbang di area tengah-atas agar tidak ada area kosong jomplang di bagian atas.',
-            '   - Zona Footer (y: 1150..1262): Ajakan geser / indikator slide dengan panah vektor bersih di pojok kanan bawah.',
-            '4. ANTI-OVERLAP & TANPA EMOJI: Jika menggambar kartu/ilustrasi Canvas 2D, tempatkan di kotak area terpisah yang tidak pernah menyentuh bounding box teks. DILARANG memakai emoji Unicode (seperti 🤔, 👉, 🔥) di `ctx.fillText` karena tampil kasar di desktop; gambar ikon geometris bersih dengan Canvas 2D bila perlu.',
-            '5. DESAIN EDITORIAL BERSIH: Hindari dekorasi klise (grid titik-titik acak, lingkaran pojok tanpa fungsi, atau underline sepanjang baris). Gunakan kontras kuat, hierarki tipografi tegas (judul tebal + subjudul/poin lebih ringan), dan JANGAN memuat URL gambar eksternal.',
+            'ARAHAN PALET & GAYA VISUAL:',
+            `- ${getVisualStyleInstruction()}`,
         ];
+
+        if (refSlide) {
+            const snippet = refSlide.html_code.slice(0, 900);
+            lines.push(`- KONSISTENSI SERI: Ikuti gaya palet, tipografi, badge header, dan footer dari Slide ${refSlide.slide_index} yang sudah dibuat berikut ini:`);
+            lines.push('```javascript');
+            lines.push(snippet);
+            lines.push('```');
+        }
+
+        lines.push('');
+        lines.push('ATURAN TEKNIS & ANTI-TABRAKAN CANVAS JAVASCRIPT (WAJIB DIPATUHI):');
+        lines.push('1. Berikan HANYA kode JavaScript murni di dalam SATU blok kode ```javascript ... ```. DILARANG menulis tag HTML (<!DOCTYPE>, <html>, <head>, <body>, <style>, atau <script>).');
+        lines.push('2. Elemen <canvas id="canvas" width="1080" height="1350"></canvas> serta variabel `canvas` dan `ctx = canvas.getContext(\'2d\')` sudah tersedia otomatis.');
+        lines.push('3. WAJIB ALUR VERTIKAL DINAMIS (`cursorY`):');
+        lines.push('   - Gunakan `PAD = 88`, `MAX_W = 1080 - PAD * 2` (`904px`).');
+        lines.push(`   - Zona Header (y: 88..165): Badge nomor slide (${slide.slide_index}/${totalSlides}) di kiri + label singkat/brand di kanan.`);
+        lines.push('   - Zona Konten Utama (mulai `let cursorY = 235;`, batas bawah wajib <= `1085`): Setiap elemen teks/kartu HARUS menggambar di `cursorY` lalu memajukan `cursorY += tinggiBlok + jarak` berdasarkan jumlah baris `wrapLines(...)`. DILARANG keras menaruh elemen dengan angka `y` statis terpisah yang berisiko menabrak judul/kartu!');
+        lines.push('   - Auto-fit ukuran font: Jika judul/isi melampaui batas `1085`, perkecil font secara bertahap dalam loop sampai seluruh konten muat lega sebelum zona footer.');
+        lines.push('   - Zona Footer (y: 1140..1262): Garis pemisah tipis di `y=1140`, teks ajakan geser / indikator halaman di kiri, dan panah vektor bersih di pojok kanan bawah (untuk slide terakhir ganti jadi badge CTA).');
+        lines.push('4. DILARANG KERAS: Emoji Unicode (🤔, 👉, 🔥, ✅) di `ctx.fillText`, grid titik-titik acak, lingkaran pojok tanpa fungsi, garis underline panjang penuh yang menabrak huruf turun (g/j/p/y), atau ilustrasi yang tumpang tindih dengan teks.');
+        lines.push('5. Gunakan font sistem `"Segoe UI", system-ui, -apple-system, sans-serif` dan JANGAN memuat gambar eksternal URL agar ekspor PNG 100% berhasil.');
+
         return lines.join('\n');
     }
 
@@ -1333,7 +1375,7 @@ ${'</' + 'script>'}
             card.appendChild(brief);
         }
 
-        const slidePrompt = buildSlideDesignPrompt(product, content, slide, total);
+        const getSlidePrompt = () => buildSlideDesignPrompt(product, content, slide, total);
 
         const aiBar = document.createElement('div');
         aiBar.className = 'slide-ai-bar';
@@ -1353,7 +1395,7 @@ ${'</' + 'script>'}
         copySlidePromptBtn.className = 'btn btn-ghost btn-sm';
         copySlidePromptBtn.textContent = 'Salin Prompt Desain';
         copySlidePromptBtn.addEventListener('click', async () => {
-            const ok = await copyToClipboard(slidePrompt);
+            const ok = await copyToClipboard(getSlidePrompt());
             showToast(ok ? `Prompt desain Slide ${slide.slide_index} disalin.` : 'Gagal menyalin.');
         });
 
@@ -1491,6 +1533,7 @@ ${'</' + 'script>'}
         }
 
         const launchSlideAI = async (provider) => {
+            const slidePrompt = getSlidePrompt();
             const targetRadio = card.querySelector(`input[name="${radioName}"][value="${provider}"]`);
             if (targetRadio) targetRadio.checked = true;
             await copyToClipboard(slidePrompt);
