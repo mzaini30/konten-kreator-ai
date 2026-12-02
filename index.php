@@ -246,32 +246,18 @@ $csrf = csrf_token();
                                     </div>
                                 </div>
 
-                                <div class="form-grid">
-                                    <div class="field">
-                                        <label for="prompt-goal">Jenis Konten</label>
-                                        <select id="prompt-goal">
-                                            <option value="carousel_plan">Konten Carousel (Slide 1 s/d Selesai + Caption)</option>
-                                            <option value="interview_strategy">Strategi &amp; Ide Konten Umum</option>
-                                            <option value="short_video">Script Video Pendek (Reels / TikTok)</option>
-                                            <option value="landing_copy">Copywriting Penawaran / Landing Page</option>
-                                            <option value="custom">Prompt Kustom</option>
-                                        </select>
-                                    </div>
+                                <p class="muted interview-lead">
+                                    Pilih salah satu AI untuk langsung berdiskusi menentukan hook, jumlah slide, kesepakatan warna, dan menyusun rencana konten carousel dalam bentuk JSON.
+                                </p>
 
-                                    <div class="field">
-                                        <label for="prompt-mode">Alur Diskusi AI</label>
-                                        <select id="prompt-mode">
-                                            <option value="ask_first">Diskusi &amp; tanya detail dulu, lalu buat JSON</option>
-                                            <option value="direct_json">Langsung hasilkan output JSON</option>
-                                        </select>
-                                    </div>
+                                <div class="ai-launch-bar">
+                                    <button type="button" id="open-claude-btn" class="btn btn-claude">Diskusi di Claude</button>
+                                    <button type="button" id="open-chatgpt-btn" class="btn btn-chatgpt">Diskusi di ChatGPT</button>
+                                </div>
 
-                                    <div class="field span-2">
-                                        <label for="prompt-extra">Instruksi Tambahan / Jumlah Slide / Topik (Opsional)</label>
-                                        <input id="prompt-extra" type="text" placeholder="contoh: Buat 5 slide carousel edukasi untuk Instagram">
-                                    </div>
-
-                                    <div class="field span-2">
+                                <details class="prompt-disclosure">
+                                    <summary>Lihat / ubah prompt diskusi</summary>
+                                    <div class="field" style="margin-top: 10px;">
                                         <div class="label-row">
                                             <label for="prompt-preview">Pratinjau Prompt Diskusi</label>
                                             <div class="label-actions">
@@ -281,12 +267,7 @@ $csrf = csrf_token();
                                         </div>
                                         <textarea id="prompt-preview" rows="9" class="mono-input"></textarea>
                                     </div>
-                                </div>
-
-                                <div class="ai-launch-bar">
-                                    <button type="button" id="open-claude-btn" class="btn btn-claude">Diskusi di Claude</button>
-                                    <button type="button" id="open-chatgpt-btn" class="btn btn-chatgpt">Diskusi di ChatGPT</button>
-                                </div>
+                                </details>
                             </section>
 
                             <section class="panel">
@@ -518,6 +499,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js?v=9"></script>
+    <script src="assets/app.js?v=10"></script>
 </body>
 </html>

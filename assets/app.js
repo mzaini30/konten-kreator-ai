@@ -733,93 +733,41 @@
     }
 
     function buildPrompt(product) {
-        const goal = $('#prompt-goal').value;
-        const mode = $('#prompt-mode').value;
-        const extra = $('#prompt-extra').value.trim();
-
-        const goalMap = {
-            carousel_plan: 'rencana konten carousel media sosial (isi slide 1 sampai selesai beserta teks caption)',
-            interview_strategy: 'strategi dan ide konten pemasaran yang paling efektif',
-            short_video: 'naskah (script) video pendek untuk Reels, TikTok, dan YouTube Shorts',
-            landing_copy: 'copywriting penawaran dan struktur halaman penjualan',
-            custom: 'konten pemasaran sesuai instruksi tambahan di bawah',
-        };
-
-        const lines = [
-            `Saya ingin berdiskusi untuk membuat ${goalMap[goal] || goalMap.carousel_plan} untuk produk "${product.name}".`,
+        return [
+            `Saya ingin berdiskusi untuk membuat rencana konten carousel media sosial (isi slide 1 sampai selesai beserta teks caption) untuk produk "${product.name}".`,
             '',
             'IDENTITAS PRODUK:',
             product.detail_content || `(Nama Produk: ${product.name})`,
-        ];
-
-        if (extra) {
-            lines.push('');
-            lines.push(`FOKUS TAMBAHAN: ${extra}`);
-        }
-
-        lines.push('');
-
-        if (goal === 'carousel_plan') {
-            lines.push('ATURAN COPYWRITING CAROUSEL (WAJIB DIPATUHI):');
-            lines.push('- Slide 1 (Cover Hook): DILARANG pakai judul normatif seperti "3 Tanda..." atau "Tips Memilih...". Gunakan hook yang langsung menampar pain point, rasa rugi, atau kontras tajam (maksimal 6–8 kata, contoh pola: "Capek Balas Chat Tanya Harga Berulang Kali?" atau "Masih Kirim Foto Produk Satu-Satu di Chat?"), ditambah "subjudul" singkat (1 kalimat yang menjembatani rasa penasaran ke Slide 2).');
-            lines.push('- Slide Isi (Slide 2 s/d sebelum terakhir): Judul slide maks 6 kata, poin bahasan padat & scannable (maks 25 kata total agar huruf besar dan mudah dibaca di HP).');
-            lines.push('- Slide Terakhir (Penutup): Fokus 1 ajakan CTA yang jelas sesuai CTA produk.');
-            lines.push('- "catatan_visual": Deskripsikan tata letak kartu/tipografi bersih (JANGAN minta ikon/ilustrasi mengambang yang menumpuk teks).');
-            lines.push('- DILARANG memakai emoji di dalam "judul_slide", "subjudul", atau "poin_bahasan" (emoji hanya boleh di field "caption" bila diperlukan).');
-            lines.push('');
-            if (mode === 'ask_first') {
-                lines.push('INSTRUKSI DISKUSI:');
-                lines.push('1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 3 sampai 5 pertanyaan singkat untuk menyepakati: (a) pain point utama & sudut pandang hook Slide 1, (b) jumlah slide carousel, (c) target CTA, serta (d) PALET WARNA & GAYA VISUAL yang akan dipakai seragam di semua slide.');
-                lines.push('2. Setelah diskusi selesai dan warna disepakati, tuliskan hasil akhirnya dalam SATU blok kode JSON murni (```json ... ```) dengan struktur:');
-                lines.push('   {');
-                lines.push('     "judul": "Judul Konten Carousel",');
-                lines.push('     "caption": "Teks caption lengkap siap posting + CTA + hashtag",');
-                lines.push('     "desain": {');
-                lines.push('       "tema": "Nama Tema Visual yang Disepakati",');
-                lines.push('       "latar": "#HEX_LATAR",');
-                lines.push('       "kartu": "#HEX_KARTU",');
-                lines.push('       "teks_utama": "#HEX_TEKS_UTAMA",');
-                lines.push('       "teks_sekunder": "#HEX_TEKS_SEKUNDER",');
-                lines.push('       "aksen": "#HEX_AKSEN",');
-                lines.push('       "catatan_gaya": "Aturan gaya visual konsisten untuk semua slide"');
-                lines.push('     },');
-                lines.push('     "carousel": [');
-                lines.push('       { "slide": 1, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." },');
-                lines.push('       { "slide": 2, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." }');
-                lines.push('     ]');
-                lines.push('   }');
-            } else {
-                lines.push('INSTRUKSI OUTPUT:');
-                lines.push('Hasilkan rencana konten carousel lengkap dalam SATU blok kode JSON murni (```json ... ```) dengan key "judul", "caption", "desain" (berisi "tema", "latar", "kartu", "teks_utama", "teks_sekunder", "aksen", "catatan_gaya" dengan kode hex konsisten), dan array "carousel" (berisi objek per slide: "slide", "judul_slide", "subjudul", "poin_bahasan", "catatan_visual").');
-            }
-        } else if (mode === 'ask_first') {
-            lines.push('INSTRUKSI DISKUSI:');
-            lines.push('1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 3 sampai 5 pertanyaan singkat untuk menggali detail tambahan yang Anda butuhkan.');
-            lines.push('2. Setelah saya menjawab pertanyaan tersebut, berikan hasil akhirnya dalam format JSON murni yang valid di dalam blok kode ```json ... ``` agar bisa langsung saya simpan ke sistem.');
-        } else {
-            lines.push('INSTRUKSI OUTPUT:');
-            lines.push('Hasilkan konten terstruktur berdasarkan identitas produk di atas dalam format JSON murni yang valid di dalam blok kode ```json ... ```.');
-        }
-
-        return lines.join('\n');
+            '',
+            'ATURAN COPYWRITING CAROUSEL (WAJIB DIPATUHI):',
+            '- Slide 1 (Cover Hook): DILARANG pakai judul normatif seperti "3 Tanda..." atau "Tips Memilih...". Gunakan hook yang langsung menampar pain point, rasa rugi, atau kontras tajam (maksimal 6–8 kata, contoh pola: "Capek Balas Chat Tanya Harga Berulang Kali?" atau "Masih Kirim Foto Produk Satu-Satu di Chat?"), ditambah "subjudul" singkat (1 kalimat yang menjembatani rasa penasaran ke Slide 2).',
+            '- Slide Isi (Slide 2 s/d sebelum terakhir): Judul slide maks 6 kata, poin bahasan padat & scannable (maks 25 kata total agar huruf besar dan mudah dibaca di HP).',
+            '- Slide Terakhir (Penutup): Fokus 1 ajakan CTA yang jelas sesuai CTA produk.',
+            '- "catatan_visual": Deskripsikan tata letak kartu/tipografi bersih (JANGAN minta ikon/ilustrasi mengambang yang menumpuk teks).',
+            '- DILARANG memakai emoji di dalam "judul_slide", "subjudul", atau "poin_bahasan" (emoji hanya boleh di field "caption" bila diperlukan).',
+            '',
+            'INSTRUKSI DISKUSI:',
+            '1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 3 sampai 5 pertanyaan singkat untuk menyepakati: (a) pain point utama & sudut pandang hook Slide 1, (b) jumlah slide carousel, (c) target CTA, serta (d) PALET WARNA & GAYA VISUAL yang akan dipakai seragam di semua slide.',
+            '2. Setelah diskusi selesai dan warna disepakati, tuliskan hasil akhirnya dalam SATU blok kode JSON murni (```json ... ```) dengan struktur:',
+            '   {',
+            '     "judul": "Judul Konten Carousel",',
+            '     "caption": "Teks caption lengkap siap posting + CTA + hashtag",',
+            '     "desain": {',
+            '       "tema": "Nama Tema Visual yang Disepakati",',
+            '       "latar": "#HEX_LATAR",',
+            '       "kartu": "#HEX_KARTU",',
+            '       "teks_utama": "#HEX_TEKS_UTAMA",',
+            '       "teks_sekunder": "#HEX_TEKS_SEKUNDER",',
+            '       "aksen": "#HEX_AKSEN",',
+            '       "catatan_gaya": "Aturan gaya visual konsisten untuk semua slide"',
+            '     },',
+            '     "carousel": [',
+            '       { "slide": 1, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." },',
+            '       { "slide": 2, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." }',
+            '     ]',
+            '   }',
+        ].join('\n');
     }
-
-    ['#prompt-goal', '#prompt-mode', '#prompt-extra'].forEach((sel) => {
-        $(sel).addEventListener('change', () => {
-            const p = getSelectedProduct();
-            if (p && !state.promptDirty) {
-                $('#prompt-preview').value = buildPrompt(p);
-            }
-        });
-        if (sel === '#prompt-extra') {
-            $(sel).addEventListener('input', () => {
-                const p = getSelectedProduct();
-                if (p && !state.promptDirty) {
-                    $('#prompt-preview').value = buildPrompt(p);
-                }
-            });
-        }
-    });
 
     $('#prompt-preview').addEventListener('input', () => {
         state.promptDirty = true;
