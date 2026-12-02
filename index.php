@@ -124,23 +124,22 @@ $csrf = csrf_token();
                                         <h2 id="product-form-heading">Buat Produk Baru via Wawancara AI</h2>
                                     </div>
                                     <div class="panel-actions">
-                                        <button type="button" id="edit-product-btn" class="btn btn-ghost btn-sm hidden">Edit Identitas</button>
+                                        <button type="button" id="edit-product-btn" class="btn btn-ghost btn-sm hidden">Edit Produk</button>
                                         <button type="button" id="cancel-edit-product-btn" class="btn btn-ghost btn-sm hidden">Batal Edit</button>
                                         <button type="button" id="delete-product-btn" class="btn btn-danger-outline btn-sm hidden">Hapus Produk</button>
                                     </div>
                                 </div>
 
                                 <div id="product-view-wrap" class="hidden">
-                                    <div class="content-card-meta product-view-meta">
+                                    <div class="content-card-meta product-view-meta" style="margin-bottom: 0;">
                                         <span id="product-view-provider" class="provider-tag claude">Claude</span>
                                         <span id="product-view-format" class="format-badge">JSON</span>
                                         <span id="product-view-updated"></span>
                                     </div>
-                                    <div id="product-detail-viewer" class="product-detail-viewer"></div>
                                 </div>
 
                                 <div id="product-interview-wrap">
-                                    <p class="muted interview-lead">
+                                    <p class="muted interview-lead" id="product-interview-lead">
                                         Pilih salah satu AI di bawah ini. AI akan mewawancarai Anda untuk menggali detail produk, lalu menuliskan hasilnya di dalam kotak kode (JSON atau deskriptif) untuk disimpan di akun ini.
                                     </p>
 
@@ -465,6 +464,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js?v=5"></script>
+    <script src="assets/app.js?v=6"></script>
 </body>
 </html>

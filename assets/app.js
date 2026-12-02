@@ -346,9 +346,24 @@
         renderProductList();
     });
 
+    function buildProductRefinePrompt(product) {
+        return [
+            `Berikut adalah data identitas produk "${product.name}" saya saat ini:`,
+            '',
+            product.detail_content || '',
+            '',
+            'Saya ingin mengolah ulang, menyempurnakan, atau memperbarui detail produk ini.',
+            'Tolong ajukan 1 sampai 3 pertanyaan singkat tentang bagian mana yang ingin saya ubah atau tambahkan, lalu setelah cukup tuliskan versi terbarunya dalam SATU kotak kode (```json ... ```) berbentuk JSON terstruktur (atau bentuk deskriptif di dalam kotak kode jika lebih sesuai).',
+        ].join('\n');
+    }
+
     function resetInterviewPrompt() {
         const el = $('#interview-prompt-preview');
-        if (el) el.value = DEFAULT_INTERVIEW_PROMPT;
+        if (!el) return;
+        const product = getSelectedProduct();
+        el.value = (product && state.editingProduct)
+            ? buildProductRefinePrompt(product)
+            : DEFAULT_INTERVIEW_PROMPT;
     }
 
     function clearProductForm() {
@@ -364,128 +379,18 @@
         state.selectedProductId = null;
         state.editingProduct = false;
         clearProductForm();
+        resetInterviewPrompt();
         renderProductList();
         syncSelectedProductUI();
     });
 
-    function buildTreeElement(value) {
-        if (value === null || typeof value !== 'object') {
-            const span = document.createElement('span');
-            span.className = 'tree-val';
-            span.textContent = value === null ? 'null' : String(value);
-            return span;
-        }
-
-        const container = document.createElement('div');
-        container.className = 'tree-nested';
-
-        const entries = Array.isArray(value)
-            ? value.map((v, idx) => [`#${idx + 1}`, v])
-            : Object.entries(value);
-
-        if (entries.length === 0) {
-            const empty = document.createElement('span');
-            empty.className = 'tree-val';
-            empty.textContent = Array.isArray(value) ? '[]' : '{}';
-            container.appendChild(empty);
-            return container;
-        }
-
-        entries.forEach(([k, v]) => {
-            const row = document.createElement('div');
-            row.className = 'tree-row';
-
-            const keyEl = document.createElement('span');
-            keyEl.className = 'tree-key';
-            keyEl.textContent = `${k}:`;
-            row.appendChild(keyEl);
-
-            if (v !== null && typeof v === 'object') {
-                row.appendChild(buildTreeElement(v));
-            } else {
-                const valEl = document.createElement('span');
-                valEl.className = 'tree-val';
-                valEl.textContent = v === null ? 'null' : String(v);
-                row.appendChild(valEl);
-            }
-            container.appendChild(row);
-        });
-
-        return container;
-    }
-
-    function renderProductDetailViewer(product) {
-        const viewer = $('#product-detail-viewer');
-        viewer.innerHTML = '';
-
+    function renderProductMeta(product) {
         const providerEl = $('#product-view-provider');
         providerEl.className = `provider-tag ${product.ai_provider === 'chatgpt' ? 'chatgpt' : 'claude'}`;
         providerEl.textContent = product.ai_provider === 'chatgpt' ? 'ChatGPT' : 'Claude';
 
         $('#product-view-format').textContent = product.detail_format === 'json' ? 'JSON' : 'Deskriptif';
         $('#product-view-updated').textContent = formatDateId(product.updated_at || product.created_at);
-
-        if (product.detail_format === 'json' && product.parsed_detail && typeof product.parsed_detail === 'object') {
-            const tabs = document.createElement('div');
-            tabs.className = 'json-viewer-tabs';
-
-            const tabStruct = document.createElement('button');
-            tabStruct.type = 'button';
-            tabStruct.className = 'viewer-tab active';
-            tabStruct.textContent = 'Terstruktur';
-
-            const tabRaw = document.createElement('button');
-            tabRaw.type = 'button';
-            tabRaw.className = 'viewer-tab';
-            tabRaw.textContent = 'Raw JSON';
-
-            tabs.appendChild(tabStruct);
-            tabs.appendChild(tabRaw);
-            viewer.appendChild(tabs);
-
-            const structView = document.createElement('div');
-            structView.className = 'json-tree';
-            const entries = Array.isArray(product.parsed_detail)
-                ? product.parsed_detail.map((v, i) => [`Item #${i + 1}`, v])
-                : Object.entries(product.parsed_detail);
-
-            entries.forEach(([k, v]) => {
-                const row = document.createElement('div');
-                row.className = 'tree-row';
-                const keyEl = document.createElement('span');
-                keyEl.className = 'tree-key';
-                keyEl.textContent = `${k}:`;
-                row.appendChild(keyEl);
-                row.appendChild(buildTreeElement(v));
-                structView.appendChild(row);
-            });
-
-            const rawView = document.createElement('pre');
-            rawView.className = 'json-pre hidden';
-            rawView.textContent = product.detail_content || '';
-
-            tabStruct.addEventListener('click', () => {
-                tabStruct.classList.add('active');
-                tabRaw.classList.remove('active');
-                structView.classList.remove('hidden');
-                rawView.classList.add('hidden');
-            });
-
-            tabRaw.addEventListener('click', () => {
-                tabRaw.classList.add('active');
-                tabStruct.classList.remove('active');
-                rawView.classList.remove('hidden');
-                structView.classList.add('hidden');
-            });
-
-            viewer.appendChild(structView);
-            viewer.appendChild(rawView);
-        } else {
-            const textBox = document.createElement('div');
-            textBox.className = 'text-detail-box';
-            textBox.textContent = product.detail_content || '';
-            viewer.appendChild(textBox);
-        }
     }
 
     function syncSelectedProductUI() {
@@ -493,12 +398,8 @@
         const hasProduct = Boolean(product);
         const showCreateOrEditForm = !hasProduct || state.editingProduct;
 
-        if (!$('#interview-prompt-preview').value.trim()) {
-            resetInterviewPrompt();
-        }
-
         $('#product-view-wrap').classList.toggle('hidden', !hasProduct || state.editingProduct);
-        $('#product-interview-wrap').classList.toggle('hidden', hasProduct);
+        $('#product-interview-wrap').classList.toggle('hidden', !showCreateOrEditForm);
         $('#product-form').classList.toggle('hidden', !showCreateOrEditForm);
         $('#edit-product-btn').classList.toggle('hidden', !hasProduct || state.editingProduct);
         $('#cancel-edit-product-btn').classList.toggle('hidden', !hasProduct || !state.editingProduct);
@@ -507,7 +408,12 @@
 
         if (product) {
             if (state.editingProduct) {
-                $('#product-form-heading').textContent = `Edit Identitas: ${product.name}`;
+                $('#product-form-heading').textContent = `Edit Produk: ${product.name}`;
+                $('#product-interview-lead').textContent = 'Ingin mengolah ulang detail produk ini dengan AI? Klik Claude atau ChatGPT untuk diskusi pembaruan, lalu tempel hasilnya di bawah.';
+                $('#interview-claude-btn').textContent = 'Olah Lagi di Claude';
+                $('#interview-chatgpt-btn').textContent = 'Olah Lagi di ChatGPT';
+                $('#interview-prompt-preview').value = buildProductRefinePrompt(product);
+
                 $('#product-id').value = String(product.id);
                 $('#product-name').value = product.name || '';
                 const pRadio = document.querySelector(`input[name="product_ai_provider"][value="${product.ai_provider || 'claude'}"]`);
@@ -517,11 +423,15 @@
                 updateProductDetailLiveStatus();
             } else {
                 $('#product-form-heading').textContent = product.name;
-                renderProductDetailViewer(product);
+                renderProductMeta(product);
             }
             renderProductContentSummaries(product.id);
         } else {
             $('#product-form-heading').textContent = 'Buat Produk Baru via Wawancara AI';
+            $('#product-interview-lead').textContent = 'Pilih salah satu AI di bawah ini. AI akan mewawancarai Anda untuk menggali detail produk, lalu menuliskan hasilnya di dalam kotak kode (JSON atau deskriptif) untuk disimpan di akun ini.';
+            $('#interview-claude-btn').textContent = 'Wawancara di Claude';
+            $('#interview-chatgpt-btn').textContent = 'Wawancara di ChatGPT';
+            $('#interview-prompt-preview').value = DEFAULT_INTERVIEW_PROMPT;
             clearProductForm();
         }
     }
