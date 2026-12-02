@@ -6,11 +6,14 @@
         authenticated: appEl.dataset.authenticated === '1',
         csrf: appEl.dataset.csrf || '',
         authMode: 'login',
+        activeTab: 'products',
+        contentStage: 'plan',
         user: null,
         products: [],
         contents: [],
         selectedProductId: null,
         selectedContentId: null,
+        activeSlideIndex: 1,
         editingProduct: false,
         searchQuery: '',
         promptDirty: false,
@@ -113,7 +116,7 @@
 
     function setAuthMode(mode) {
         state.authMode = mode;
-        $$('.seg-tab').forEach((btn) => {
+        $$('.seg-tab[data-auth-mode]').forEach((btn) => {
             const active = btn.dataset.authMode === mode;
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -127,7 +130,7 @@
         $('#auth-error').classList.add('hidden');
     }
 
-    $$('.seg-tab').forEach((btn) => {
+    $$('.seg-tab[data-auth-mode]').forEach((btn) => {
         btn.addEventListener('click', () => setAuthMode(btn.dataset.authMode));
     });
 
@@ -177,6 +180,7 @@
         state.products = [];
         state.contents = [];
         state.selectedProductId = null;
+        state.selectedContentId = null;
         $('#workspace-view').classList.add('hidden');
         $('#auth-view').classList.remove('hidden');
         setAuthMode('login');
@@ -185,6 +189,7 @@
     /* ---------------- Navigation Tabs ---------------- */
 
     function switchTab(tabName) {
+        state.activeTab = tabName;
         $$('.nav-tab').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.viewTab === tabName);
         });
@@ -194,15 +199,37 @@
             panel.classList.toggle('hidden', !active);
         });
 
+        $('#nav-content-focus-tab').classList.toggle('hidden', tabName !== 'content');
+
         if (tabName === 'archive') {
             renderArchive();
         } else if (tabName === 'account') {
             renderAccount();
+        } else if (tabName === 'content') {
+            renderContentFocusView();
         }
     }
 
     $$('.nav-tab').forEach((btn) => {
         btn.addEventListener('click', () => switchTab(btn.dataset.viewTab));
+    });
+
+    function setContentStage(stage) {
+        state.contentStage = stage;
+        $$('.seg-tab[data-content-stage]').forEach((btn) => {
+            const active = btn.dataset.contentStage === stage;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        $('#content-stage-plan').classList.toggle('hidden', stage !== 'plan');
+        $('#content-stage-design').classList.toggle('hidden', stage !== 'design');
+        if (stage === 'design') {
+            renderCarouselStudio();
+        }
+    }
+
+    $$('.seg-tab[data-content-stage]').forEach((btn) => {
+        btn.addEventListener('click', () => setContentStage(btn.dataset.contentStage));
     });
 
     /* ---------------- Workspace Data ---------------- */
@@ -227,8 +254,11 @@
         if (state.selectedProductId && !state.products.some((p) => p.id === state.selectedProductId)) {
             state.selectedProductId = null;
         }
-        if (!state.selectedProductId && state.products.length > 0) {
+        if (!state.selectedProductId && state.products.length > 0 && state.activeTab === 'products') {
             state.selectedProductId = state.products[0].id;
+        }
+        if (state.selectedContentId && !state.contents.some((c) => c.id === state.selectedContentId)) {
+            state.selectedContentId = null;
         }
 
         renderProductList();
@@ -236,11 +266,20 @@
         renderArchiveFilterOptions();
         renderArchive();
         renderAccount();
+        if (state.activeTab === 'content') {
+            renderContentFocusView();
+        }
     }
 
     function getSelectedProduct() {
         return state.products.find((p) => p.id === state.selectedProductId) || null;
     }
+
+    function getSelectedContent() {
+        return state.contents.find((c) => c.id === state.selectedContentId) || null;
+    }
+
+    /* ---------------- Halaman 1: Identitas Produk ---------------- */
 
     function renderProductList() {
         const listEl = $('#product-list');
@@ -294,8 +333,6 @@
             btn.addEventListener('click', () => {
                 state.selectedProductId = p.id;
                 state.editingProduct = false;
-                state.promptDirty = false;
-                resetContentForm();
                 renderProductList();
                 syncSelectedProductUI();
             });
@@ -326,12 +363,56 @@
     $('#new-product-btn').addEventListener('click', () => {
         state.selectedProductId = null;
         state.editingProduct = false;
-        state.promptDirty = false;
         clearProductForm();
-        resetContentForm();
         renderProductList();
         syncSelectedProductUI();
     });
+
+    function buildTreeElement(value) {
+        if (value === null || typeof value !== 'object') {
+            const span = document.createElement('span');
+            span.className = 'tree-val';
+            span.textContent = value === null ? 'null' : String(value);
+            return span;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'tree-nested';
+
+        const entries = Array.isArray(value)
+            ? value.map((v, idx) => [`#${idx + 1}`, v])
+            : Object.entries(value);
+
+        if (entries.length === 0) {
+            const empty = document.createElement('span');
+            empty.className = 'tree-val';
+            empty.textContent = Array.isArray(value) ? '[]' : '{}';
+            container.appendChild(empty);
+            return container;
+        }
+
+        entries.forEach(([k, v]) => {
+            const row = document.createElement('div');
+            row.className = 'tree-row';
+
+            const keyEl = document.createElement('span');
+            keyEl.className = 'tree-key';
+            keyEl.textContent = `${k}:`;
+            row.appendChild(keyEl);
+
+            if (v !== null && typeof v === 'object') {
+                row.appendChild(buildTreeElement(v));
+            } else {
+                const valEl = document.createElement('span');
+                valEl.className = 'tree-val';
+                valEl.textContent = v === null ? 'null' : String(v);
+                row.appendChild(valEl);
+            }
+            container.appendChild(row);
+        });
+
+        return container;
+    }
 
     function renderProductDetailViewer(product) {
         const viewer = $('#product-detail-viewer');
@@ -422,10 +503,11 @@
         $('#edit-product-btn').classList.toggle('hidden', !hasProduct || state.editingProduct);
         $('#cancel-edit-product-btn').classList.toggle('hidden', !hasProduct || !state.editingProduct);
         $('#delete-product-btn').classList.toggle('hidden', !hasProduct);
+        $('#product-contents-panel').classList.toggle('hidden', !hasProduct);
 
         if (product) {
             if (state.editingProduct) {
-                $('#product-form-heading').textContent = `Edit Produk: ${product.name}`;
+                $('#product-form-heading').textContent = `Edit Identitas: ${product.name}`;
                 $('#product-id').value = String(product.id);
                 $('#product-name').value = product.name || '';
                 const pRadio = document.querySelector(`input[name="product_ai_provider"][value="${product.ai_provider || 'claude'}"]`);
@@ -434,35 +516,114 @@
                 $('#save-product-btn').textContent = 'Simpan Perubahan Produk';
                 updateProductDetailLiveStatus();
             } else {
-                $('#product-form-heading').textContent = `Detail Produk: ${product.name}`;
+                $('#product-form-heading').textContent = product.name;
                 renderProductDetailViewer(product);
             }
+            renderProductContentSummaries(product.id);
         } else {
             $('#product-form-heading').textContent = 'Buat Produk Baru via Wawancara AI';
             clearProductForm();
         }
+    }
 
-        $('#no-product-notice').classList.toggle('hidden', hasProduct);
-        $('#prompt-builder-body').classList.toggle('hidden', !hasProduct);
-        $('#no-product-json-notice').classList.toggle('hidden', hasProduct);
-        $('#content-form').classList.toggle('hidden', !hasProduct);
-        $('#product-contents-panel').classList.toggle('hidden', !hasProduct);
+    function createContentSummaryCard(item, showProductName = false) {
+        const card = document.createElement('article');
+        card.className = 'content-summary-card';
 
-        if (hasProduct) {
-            const productContents = state.contents.filter((c) => c.product_id === product.id);
-            if (!state.selectedContentId || !productContents.some((c) => c.id === state.selectedContentId)) {
-                const withSlides = productContents.find((c) => Array.isArray(c.slides) && c.slides.length > 0);
-                state.selectedContentId = withSlides ? withSlides.id : (productContents[0]?.id ?? null);
-            }
-            if (!state.promptDirty) {
-                $('#prompt-preview').value = buildPrompt(product);
-            }
-            renderProductContents(product.id);
-            renderCarouselStudio();
-        } else {
-            state.selectedContentId = null;
-            $('#carousel-studio-panel').classList.add('hidden');
+        const info = document.createElement('div');
+        info.className = 'content-summary-info';
+
+        const title = document.createElement('h3');
+        title.className = 'content-card-title';
+        title.textContent = item.title;
+
+        const meta = document.createElement('div');
+        meta.className = 'content-card-meta';
+
+        const tag = document.createElement('span');
+        tag.className = `provider-tag ${item.ai_provider}`;
+        tag.textContent = item.ai_provider === 'chatgpt' ? 'ChatGPT' : 'Claude';
+        meta.appendChild(tag);
+
+        if (showProductName && item.product_name) {
+            const prodSpan = document.createElement('span');
+            prodSpan.textContent = `Produk: ${item.product_name}`;
+            meta.appendChild(prodSpan);
         }
+
+        const slides = Array.isArray(item.slides) ? item.slides : [];
+        const readySlides = slides.filter((s) => s.has_html).length;
+        const slideSpan = document.createElement('span');
+        slideSpan.textContent = slides.length > 0
+            ? `${readySlides}/${slides.length} slide siap`
+            : 'JSON tersimpan';
+        meta.appendChild(slideSpan);
+
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = formatDateId(item.updated_at || item.created_at);
+        meta.appendChild(timeSpan);
+
+        info.appendChild(title);
+        info.appendChild(meta);
+
+        const actions = document.createElement('div');
+        actions.className = 'content-card-actions';
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'btn btn-primary btn-sm';
+        openBtn.textContent = 'Olah Konten Ini';
+        openBtn.addEventListener('click', () => {
+            const initialStage = slides.length > 0 ? 'design' : 'plan';
+            openContentFocus(item.product_id, item.id, initialStage);
+        });
+
+        const dlJsonBtn = document.createElement('a');
+        dlJsonBtn.className = 'btn btn-ghost btn-sm';
+        dlJsonBtn.href = `api.php?action=download_json&id=${encodeURIComponent(item.id)}`;
+        dlJsonBtn.textContent = 'Unduh .json';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-danger-outline btn-sm';
+        delBtn.textContent = 'Hapus';
+        delBtn.addEventListener('click', async () => {
+            if (!window.confirm(`Hapus konten "${item.title}"?`)) return;
+            try {
+                await apiRequest('delete_content', { method: 'POST', body: { id: item.id } });
+                if (state.selectedContentId === item.id) {
+                    state.selectedContentId = null;
+                }
+                await loadWorkspace();
+                showToast('Konten dihapus.');
+            } catch (err) {
+                showToast(err.message);
+            }
+        });
+
+        actions.appendChild(openBtn);
+        actions.appendChild(dlJsonBtn);
+        actions.appendChild(delBtn);
+
+        card.appendChild(info);
+        card.appendChild(actions);
+        return card;
+    }
+
+    function renderProductContentSummaries(productId) {
+        const listEl = $('#product-contents-list');
+        listEl.innerHTML = '';
+
+        const items = state.contents.filter((c) => c.product_id === productId);
+        if (items.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-inline';
+            empty.textContent = 'Belum ada konten untuk produk ini. Klik "+ Buat Konten Baru" untuk mulai mengolah konten.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        items.forEach((item) => listEl.appendChild(createContentSummaryCard(item, false)));
     }
 
     $('#edit-product-btn').addEventListener('click', () => {
@@ -515,7 +676,7 @@
             updateProductDetailLiveStatus();
             showToast(
                 res.format === 'json'
-                    ? 'JSON detail produk berhasil diekstrak dan dirapikan.'
+                    ? 'JSON identitas produk berhasil diekstrak dan dirapikan.'
                     : 'Teks deskriptif dari kotak kode berhasil diekstrak.'
             );
         } catch (err) {
@@ -576,9 +737,8 @@
             const res = await apiRequest('save_product', { method: 'POST', body: payload });
             state.selectedProductId = res.product.id;
             state.editingProduct = false;
-            state.promptDirty = false;
             await loadWorkspace();
-            showToast('Detail produk berhasil disimpan ke akun.');
+            showToast('Identitas produk tersimpan.');
         } catch (err) {
             statusEl.textContent = err.message;
             statusEl.className = 'status-inline err';
@@ -588,12 +748,13 @@
     $('#delete-product-btn').addEventListener('click', async () => {
         const product = getSelectedProduct();
         if (!product) return;
-        const ok = window.confirm(`Hapus produk "${product.name}" beserta seluruh arsip JSON miliknya?`);
+        const ok = window.confirm(`Hapus produk "${product.name}" beserta seluruh kontennya?`);
         if (!ok) return;
 
         try {
             await apiRequest('delete_product', { method: 'POST', body: { id: product.id } });
             state.selectedProductId = null;
+            state.selectedContentId = null;
             state.editingProduct = false;
             clearProductForm();
             await loadWorkspace();
@@ -603,7 +764,63 @@
         }
     });
 
-    /* ---------------- Prompt Builder (Claude / ChatGPT) ---------------- */
+    /* ---------------- Halaman 2: Fokus Mengolah Satu Konten ---------------- */
+
+    function openContentFocus(productId, contentId = null, stage = 'plan') {
+        state.selectedProductId = productId;
+        state.selectedContentId = contentId;
+        state.activeSlideIndex = 1;
+        state.promptDirty = false;
+        switchTab('content');
+        setContentStage(stage);
+    }
+
+    $('#create-content-btn').addEventListener('click', () => {
+        const product = getSelectedProduct();
+        if (!product) return;
+        openContentFocus(product.id, null, 'plan');
+    });
+
+    $('#back-to-product-btn').addEventListener('click', () => {
+        switchTab('products');
+        renderProductList();
+        syncSelectedProductUI();
+    });
+
+    function renderContentFocusView() {
+        const product = getSelectedProduct();
+        const content = getSelectedContent();
+
+        if (!product) {
+            switchTab('products');
+            return;
+        }
+
+        $('#focus-product-label').textContent = `Produk: ${product.name}`;
+
+        if (content) {
+            $('#focus-content-heading').textContent = content.title;
+            $('#content-id').value = String(content.id);
+            $('#content-title').value = content.title;
+            const radio = document.querySelector(`input[name="ai_provider"][value="${content.ai_provider}"]`);
+            if (radio) radio.checked = true;
+            $('#content-json').value = content.json_data;
+            $('#content-form-heading').textContent = 'Perbarui Rencana Konten (JSON)';
+            $('#save-content-btn').textContent = 'Perbarui & Lihat Desain Slide';
+            updateLiveJsonStatus();
+        } else {
+            $('#focus-content-heading').textContent = 'Buat Konten Baru';
+            resetContentForm();
+        }
+
+        if (!state.promptDirty) {
+            $('#prompt-preview').value = buildPrompt(product);
+        }
+
+        if (state.contentStage === 'design') {
+            renderCarouselStudio();
+        }
+    }
 
     function buildPrompt(product) {
         const goal = $('#prompt-goal').value;
@@ -621,7 +838,7 @@
         const lines = [
             `Saya ingin berdiskusi untuk membuat ${goalMap[goal] || goalMap.carousel_plan} untuk produk "${product.name}".`,
             '',
-            'DETAIL PRODUK:',
+            'IDENTITAS PRODUK:',
             product.detail_content || `(Nama Produk: ${product.name})`,
         ];
 
@@ -655,7 +872,7 @@
             lines.push('2. Setelah saya menjawab pertanyaan tersebut, berikan hasil akhirnya dalam format JSON murni yang valid di dalam blok kode ```json ... ``` agar bisa langsung saya simpan ke sistem.');
         } else {
             lines.push('INSTRUKSI OUTPUT:');
-            lines.push('Hasilkan konten terstruktur berdasarkan detail produk di atas dalam format JSON murni yang valid di dalam blok kode ```json ... ```.');
+            lines.push('Hasilkan konten terstruktur berdasarkan identitas produk di atas dalam format JSON murni yang valid di dalam blok kode ```json ... ```.');
         }
 
         return lines.join('\n');
@@ -687,14 +904,14 @@
         if (!p) return;
         state.promptDirty = false;
         $('#prompt-preview').value = buildPrompt(p);
-        showToast('Prompt disusun ulang dari detail produk.');
+        showToast('Prompt disusun ulang dari identitas produk.');
     });
 
     $('#copy-prompt-btn').addEventListener('click', async () => {
         const text = $('#prompt-preview').value.trim();
         if (!text) return;
         const ok = await copyToClipboard(text);
-        showToast(ok ? 'Prompt disalin ke clipboard.' : 'Gagal menyalin otomatis. Silakan salin manual.');
+        showToast(ok ? 'Prompt disalin ke clipboard.' : 'Gagal menyalin otomatis.');
     });
 
     async function launchAI(provider) {
@@ -704,7 +921,6 @@
             return;
         }
 
-        // Set provider radio automatically on Step 3 so saving the reply takes 1 click fewer.
         const radio = document.querySelector(`input[name="ai_provider"][value="${provider}"]`);
         if (radio) radio.checked = true;
 
@@ -718,15 +934,15 @@
         window.open(targetUrl, '_blank', 'noopener,noreferrer');
         showToast(
             provider === 'claude'
-                ? 'Membuka Claude (prompt juga sudah disalin ke clipboard).'
-                : 'Membuka ChatGPT (prompt juga sudah disalin ke clipboard).'
+                ? 'Membuka Claude (prompt juga disalin ke clipboard).'
+                : 'Membuka ChatGPT (prompt juga disalin ke clipboard).'
         );
     }
 
     $('#open-claude-btn').addEventListener('click', () => launchAI('claude'));
     $('#open-chatgpt-btn').addEventListener('click', () => launchAI('chatgpt'));
 
-    /* ---------------- Save & Render JSON Content ---------------- */
+    /* ---------------- Save & Validate JSON Plan ---------------- */
 
     function tryExtractJsonLocal(raw) {
         let text = raw.trim();
@@ -843,12 +1059,9 @@
         $('#content-save-status').textContent = '';
         $('#json-live-status').textContent = '';
         $('#json-live-status').className = 'json-status';
-        $('#content-form-heading').textContent = 'Simpan Hasil Konten (JSON)';
-        $('#save-content-btn').textContent = 'Simpan Hasil JSON';
-        $('#cancel-edit-content-btn').classList.add('hidden');
+        $('#content-form-heading').textContent = 'Simpan Rencana Konten (JSON)';
+        $('#save-content-btn').textContent = 'Simpan & Lanjut ke Desain Slide';
     }
-
-    $('#cancel-edit-content-btn').addEventListener('click', resetContentForm);
 
     $('#content-form').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -872,11 +1085,11 @@
         try {
             const res = await apiRequest('save_content', { method: 'POST', body: payload });
             state.selectedContentId = res.content.id;
-            resetContentForm();
+            state.activeSlideIndex = 1;
             await loadWorkspace();
             showToast('Rencana konten JSON tersimpan.');
             if (res.content.slides && res.content.slides.length > 0) {
-                $('#carousel-studio-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                setContentStage('design');
             }
         } catch (err) {
             statusEl.textContent = err.message;
@@ -884,245 +1097,7 @@
         }
     });
 
-    function buildTreeElement(value) {
-        if (value === null || typeof value !== 'object') {
-            const span = document.createElement('span');
-            span.className = 'tree-val';
-            span.textContent = value === null ? 'null' : String(value);
-            return span;
-        }
-
-        const container = document.createElement('div');
-        container.className = 'tree-nested';
-
-        const entries = Array.isArray(value)
-            ? value.map((v, idx) => [`#${idx + 1}`, v])
-            : Object.entries(value);
-
-        if (entries.length === 0) {
-            const empty = document.createElement('span');
-            empty.className = 'tree-val';
-            empty.textContent = Array.isArray(value) ? '[]' : '{}';
-            container.appendChild(empty);
-            return container;
-        }
-
-        entries.forEach(([k, v]) => {
-            const row = document.createElement('div');
-            row.className = 'tree-row';
-
-            const keyEl = document.createElement('span');
-            keyEl.className = 'tree-key';
-            keyEl.textContent = `${k}:`;
-            row.appendChild(keyEl);
-
-            if (v !== null && typeof v === 'object') {
-                row.appendChild(buildTreeElement(v));
-            } else {
-                const valEl = document.createElement('span');
-                valEl.className = 'tree-val';
-                valEl.textContent = v === null ? 'null' : String(v);
-                row.appendChild(valEl);
-            }
-            container.appendChild(row);
-        });
-
-        return container;
-    }
-
-    function createContentCard(item, showProductName = false) {
-        const card = document.createElement('article');
-        card.className = 'content-card';
-
-        const head = document.createElement('div');
-        head.className = 'content-card-head';
-
-        const info = document.createElement('div');
-        const title = document.createElement('h3');
-        title.className = 'content-card-title';
-        title.textContent = item.title;
-
-        const meta = document.createElement('div');
-        meta.className = 'content-card-meta';
-
-        const tag = document.createElement('span');
-        tag.className = `provider-tag ${item.ai_provider}`;
-        tag.textContent = item.ai_provider === 'chatgpt' ? 'ChatGPT' : 'Claude';
-        meta.appendChild(tag);
-
-        if (showProductName && item.product_name) {
-            const prodSpan = document.createElement('span');
-            prodSpan.textContent = `Produk: ${item.product_name}`;
-            meta.appendChild(prodSpan);
-        }
-
-        const timeSpan = document.createElement('span');
-        timeSpan.textContent = formatDateId(item.updated_at || item.created_at);
-        meta.appendChild(timeSpan);
-
-        info.appendChild(title);
-        info.appendChild(meta);
-
-        const actions = document.createElement('div');
-        actions.className = 'content-card-actions';
-
-        const slideCount = Array.isArray(item.slides) ? item.slides.length : 0;
-        if (slideCount > 0) {
-            const studioBtn = document.createElement('button');
-            studioBtn.type = 'button';
-            studioBtn.className = 'btn btn-primary btn-sm';
-            studioBtn.textContent = `Olah Desain Carousel (${slideCount} Slide)`;
-            studioBtn.addEventListener('click', () => {
-                state.selectedProductId = item.product_id;
-                state.selectedContentId = item.id;
-                switchTab('studio');
-                renderProductList();
-                syncSelectedProductUI();
-                $('#carousel-studio-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-            });
-            actions.appendChild(studioBtn);
-        }
-
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'btn btn-ghost btn-sm';
-        copyBtn.textContent = 'Salin JSON';
-        copyBtn.addEventListener('click', async () => {
-            const ok = await copyToClipboard(item.json_data);
-            showToast(ok ? 'JSON disalin.' : 'Gagal menyalin.');
-        });
-
-        const dlLink = document.createElement('a');
-        dlLink.className = 'btn btn-ghost btn-sm';
-        dlLink.href = `api.php?action=download_json&id=${encodeURIComponent(item.id)}`;
-        dlLink.textContent = 'Unduh .json';
-
-        const editBtn = document.createElement('button');
-        editBtn.type = 'button';
-        editBtn.className = 'btn btn-ghost btn-sm';
-        editBtn.textContent = 'Edit';
-        editBtn.addEventListener('click', () => {
-            state.selectedProductId = item.product_id;
-            switchTab('studio');
-            renderProductList();
-            syncSelectedProductUI();
-
-            $('#content-id').value = String(item.id);
-            $('#content-title').value = item.title;
-            const radio = document.querySelector(`input[name="ai_provider"][value="${item.ai_provider}"]`);
-            if (radio) radio.checked = true;
-            $('#content-json').value = item.json_data;
-            $('#content-form-heading').textContent = `Edit Konten: ${item.title}`;
-            $('#save-content-btn').textContent = 'Perbarui Hasil JSON';
-            $('#cancel-edit-content-btn').classList.remove('hidden');
-            updateLiveJsonStatus();
-            $('#save-json-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn-danger-outline btn-sm';
-        delBtn.textContent = 'Hapus';
-        delBtn.addEventListener('click', async () => {
-            if (!window.confirm(`Hapus konten JSON "${item.title}"?`)) return;
-            try {
-                await apiRequest('delete_content', { method: 'POST', body: { id: item.id } });
-                await loadWorkspace();
-                showToast('Konten JSON dihapus.');
-            } catch (err) {
-                showToast(err.message);
-            }
-        });
-
-        actions.appendChild(copyBtn);
-        actions.appendChild(dlLink);
-        actions.appendChild(editBtn);
-        actions.appendChild(delBtn);
-
-        head.appendChild(info);
-        head.appendChild(actions);
-        card.appendChild(head);
-
-        // Toggle Structured vs Raw JSON
-        const viewerTabs = document.createElement('div');
-        viewerTabs.className = 'json-viewer-tabs';
-
-        const tabStruct = document.createElement('button');
-        tabStruct.type = 'button';
-        tabStruct.className = 'viewer-tab active';
-        tabStruct.textContent = 'Terstruktur';
-
-        const tabRaw = document.createElement('button');
-        tabRaw.type = 'button';
-        tabRaw.className = 'viewer-tab';
-        tabRaw.textContent = 'Raw JSON';
-
-        viewerTabs.appendChild(tabStruct);
-        viewerTabs.appendChild(tabRaw);
-        card.appendChild(viewerTabs);
-
-        const structView = document.createElement('div');
-        structView.className = 'json-tree';
-        if (item.parsed_json && typeof item.parsed_json === 'object') {
-            const rootEntries = Array.isArray(item.parsed_json)
-                ? item.parsed_json.map((v, i) => [`Item #${i + 1}`, v])
-                : Object.entries(item.parsed_json);
-
-            rootEntries.forEach(([k, v]) => {
-                const row = document.createElement('div');
-                row.className = 'tree-row';
-                const keyEl = document.createElement('span');
-                keyEl.className = 'tree-key';
-                keyEl.textContent = `${k}:`;
-                row.appendChild(keyEl);
-                row.appendChild(buildTreeElement(v));
-                structView.appendChild(row);
-            });
-        } else {
-            structView.textContent = item.json_data;
-        }
-
-        const rawView = document.createElement('pre');
-        rawView.className = 'json-pre hidden';
-        rawView.textContent = item.json_data;
-
-        tabStruct.addEventListener('click', () => {
-            tabStruct.classList.add('active');
-            tabRaw.classList.remove('active');
-            structView.classList.remove('hidden');
-            rawView.classList.add('hidden');
-        });
-
-        tabRaw.addEventListener('click', () => {
-            tabRaw.classList.add('active');
-            tabStruct.classList.remove('active');
-            rawView.classList.remove('hidden');
-            structView.classList.add('hidden');
-        });
-
-        card.appendChild(structView);
-        card.appendChild(rawView);
-
-        return card;
-    }
-
-    function renderProductContents(productId) {
-        const listEl = $('#product-contents-list');
-        listEl.innerHTML = '';
-
-        const items = state.contents.filter((c) => c.product_id === productId);
-        if (items.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'empty-inline';
-            empty.textContent = 'Belum ada hasil JSON yang disimpan untuk produk ini.';
-            listEl.appendChild(empty);
-            return;
-        }
-
-        items.forEach((item) => listEl.appendChild(createContentCard(item, false)));
-    }
-
-    /* ---------------- Carousel Studio & HTML Canvas -> PNG ---------------- */
+    /* ---------------- Timeout-Proof Sandboxed Canvas JS -> PNG ---------------- */
 
     const pendingCanvasCaptures = new Map();
 
@@ -1139,27 +1114,48 @@
         if (msg.ok && msg.dataUrl) {
             entry.resolve(msg.dataUrl);
         } else {
-            entry.reject(new Error(msg.error || 'Canvas HTML gagal dirender menjadi PNG.'));
+            entry.reject(new Error(msg.error || 'Canvas gagal dirender menjadi PNG.'));
         }
     });
 
-    function buildCaptureHtml(userHtml, token) {
+    function unwrapCanvasCodeClient(raw) {
+        let text = String(raw || '').trim();
+        const fullFence = text.match(/^```[a-zA-Z0-9_-]*\s*\r?\n([\s\S]*?)\r?\n```$/);
+        if (fullFence) {
+            text = fullFence[1].trim();
+        } else {
+            const inner = text.match(/```(?:javascript|js|html|htm)?\s*\r?\n([\s\S]*?)\r?\n```/i);
+            if (inner && inner[1].trim()) {
+                text = inner[1].trim();
+            }
+        }
+        const isHtml = /^\s*<(?:!doctype|html|head|body|canvas|div|svg|script)\b/i.test(text);
+        return { code: text, isHtml };
+    }
+
+    function buildCanvasRunnerHtml(rawCode, token) {
+        const parsed = unwrapCanvasCodeClient(rawCode);
         const safeToken = JSON.stringify(token);
-        const captureScript = `<script>
+
+        const preamble = `<script>
 (function(){
   var TOKEN = ${safeToken};
   var sent = false;
-  function send(payload){
+  window.__kkSend = function(payload){
     if (sent) return;
     sent = true;
     payload.type = 'kk-canvas-capture';
     payload.token = TOKEN;
     window.parent.postMessage(payload, '*');
-  }
+  };
   window.addEventListener('error', function(ev){
-    send({ ok: false, error: 'Error JS di HTML canvas: ' + (ev.message || 'Unknown error') });
+    window.__kkSend({ ok: false, error: 'Error JavaScript: ' + (ev.message || 'Syntax/Runtime error') });
   });
-  function capture(){
+  window.addEventListener('unhandledrejection', function(ev){
+    var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Promise rejected';
+    window.__kkSend({ ok: false, error: 'Error async JavaScript: ' + reason });
+  });
+  window.__kkCaptureNow = function(){
     var canvases = Array.prototype.slice.call(document.querySelectorAll('canvas'));
     var best = null;
     var bestArea = 0;
@@ -1172,76 +1168,113 @@
       }
     }
     if (!best || bestArea === 0) {
-      send({ ok: false, error: 'Elemen <canvas> dengan ukuran > 0 tidak ditemukan di HTML.' });
+      window.__kkSend({ ok: false, error: 'Elemen <canvas> dengan ukuran > 0 tidak ditemukan.' });
       return;
     }
     try {
       var dataUrl = best.toDataURL('image/png');
-      send({ ok: true, dataUrl: dataUrl, width: best.width, height: best.height });
+      window.__kkSend({ ok: true, dataUrl: dataUrl, width: best.width, height: best.height });
     } catch (err) {
-      send({ ok: false, error: 'Gagal mengekspor canvas (pastikan tidak memakai gambar eksternal tanpa CORS): ' + err.message });
+      window.__kkSend({ ok: false, error: 'Gagal mengekspor canvas: ' + err.message });
     }
-  }
-  function schedule(){
-    var fontsReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-    fontsReady.then(function(){
-      requestAnimationFrame(function(){
-        requestAnimationFrame(function(){
-          setTimeout(capture, 120);
-        });
-      });
-    });
-  }
-  if (document.readyState === 'complete') {
-    schedule();
-  } else {
-    window.addEventListener('load', schedule);
-  }
+  };
 })();
 ${'</' + 'script>'}`;
 
-        if (/<\/body>/i.test(userHtml)) {
-            return userHtml.replace(/<\/body>/i, `${captureScript}\n</body>`);
+        if (parsed.isHtml) {
+            const captureTail = `<script>
+(function(){
+  function run(){ setTimeout(window.__kkCaptureNow, 60); }
+  if (document.readyState === 'complete') { run(); } else { window.addEventListener('load', run); }
+})();
+${'</' + 'script>'}`;
+
+            let doc = parsed.code;
+            if (/<head[^>]*>/i.test(doc)) {
+                doc = doc.replace(/<head[^>]*>/i, (m) => `${m}\n${preamble}`);
+            } else {
+                doc = `${preamble}\n${doc}`;
+            }
+            if (/<\/body>/i.test(doc)) {
+                doc = doc.replace(/<\/body>/i, `${captureTail}\n</body>`);
+            } else {
+                doc = `${doc}\n${captureTail}`;
+            }
+            return doc;
         }
-        return `${userHtml}\n${captureScript}`;
+
+        // Pure JavaScript Canvas runner (no requestAnimationFrame, no font deadlock!)
+        const safeCodeJson = JSON.stringify(parsed.code);
+        return `<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8">${preamble}</head>
+<body style="margin:0;padding:0;background:#fff;">
+<canvas id="canvas" width="1080" height="1350"></canvas>
+<script>
+(function(){
+  var mainCanvas = document.getElementById('canvas');
+  var origGetById = document.getElementById.bind(document);
+  document.getElementById = function(id){
+    var found = origGetById(id);
+    if (found) return found;
+    return mainCanvas;
+  };
+  window.canvas = mainCanvas;
+  window.c = mainCanvas;
+  window.ctx = mainCanvas.getContext('2d');
+
+  var scriptEl = document.createElement('script');
+  scriptEl.textContent = ${safeCodeJson};
+  document.body.appendChild(scriptEl);
+
+  setTimeout(function(){
+    window.__kkCaptureNow();
+  }, 50);
+})();
+${'</' + 'script>'}
+</body>
+</html>`;
     }
 
-    function renderHtmlCanvasToPng(htmlCode) {
-        const cacheKey = htmlCode;
-        if (state.canvasPngCache.has(cacheKey)) {
-            return Promise.resolve(state.canvasPngCache.get(cacheKey));
+    function renderCanvasCodeToPng(rawCode) {
+        const normalized = unwrapCanvasCodeClient(rawCode).code;
+        if (state.canvasPngCache.has(normalized)) {
+            return Promise.resolve(state.canvasPngCache.get(normalized));
         }
 
         return new Promise((resolve, reject) => {
             const token = `kk_${Date.now()}_${Math.random().toString(36).slice(2)}`;
             const iframe = document.createElement('iframe');
             iframe.setAttribute('sandbox', 'allow-scripts');
+            // Keep inside viewport with tiny opacity so Chromium/Edge never throttles script timers.
             iframe.style.position = 'fixed';
-            iframe.style.left = '-99999px';
-            iframe.style.top = '-99999px';
-            iframe.style.width = '1200px';
-            iframe.style.height = '1500px';
-            iframe.style.visibility = 'hidden';
+            iframe.style.left = '0';
+            iframe.style.top = '0';
+            iframe.style.width = '2px';
+            iframe.style.height = '2px';
+            iframe.style.opacity = '0.001';
+            iframe.style.pointerEvents = 'none';
+            iframe.style.border = '0';
 
             const timer = setTimeout(() => {
                 if (pendingCanvasCaptures.has(token)) {
                     pendingCanvasCaptures.delete(token);
                     iframe.remove();
-                    reject(new Error('Waktu render HTML canvas habis (timeout).'));
+                    reject(new Error('Render canvas melewati batas waktu. Pastikan kode JavaScript tidak memiliki loop tak terbatas.'));
                 }
-            }, 6000);
+            }, 4000);
 
             pendingCanvasCaptures.set(token, {
                 iframe,
                 timer,
                 resolve: (dataUrl) => {
-                    state.canvasPngCache.set(cacheKey, dataUrl);
+                    state.canvasPngCache.set(normalized, dataUrl);
                     resolve(dataUrl);
                 },
                 reject,
             });
 
-            iframe.srcdoc = buildCaptureHtml(htmlCode, token);
+            iframe.srcdoc = buildCanvasRunnerHtml(rawCode, token);
             document.body.appendChild(iframe);
         });
     }
@@ -1277,307 +1310,382 @@ ${'</' + 'script>'}`;
         return slug || fallback;
     }
 
-    function getSelectedContent() {
-        return state.contents.find((c) => c.id === state.selectedContentId) || null;
-    }
-
     function buildSlideDesignPrompt(product, content, slide, totalSlides) {
         const lines = [
-            `Buatkan desain visual untuk Slide ${slide.slide_index} dari ${totalSlides} pada konten carousel berjudul "${content.title}" untuk produk "${product ? product.name : ''}".`,
+            `Buatkan kode desain visual untuk Carousel Slide ${slide.slide_index} dari ${totalSlides} pada konten berjudul "${content.title}" untuk produk "${product ? product.name : ''}".`,
             '',
-            'DETAIL PRODUK:',
+            'IDENTITAS PRODUK:',
             product ? product.detail_content : '',
             '',
             `DETAIL BAHASAN SLIDE ${slide.slide_index} (${slide.slide_title}):`,
             slide.slide_summary || JSON.stringify(slide.slide_data || {}, null, 2),
             '',
-            'SPESIFIKASI TEKNIS DESAIN CANVAS HTML:',
-            '1. Buat SATU file HTML lengkap mandiri (<!DOCTYPE html>...</html>) di dalam blok kode ```html ... ```.',
-            '2. Gunakan elemen HTML5 <canvas width="1080" height="1350"></canvas> dan gambar seluruh teks, tipografi, latar belakang, shape, badge nomor slide (' + slide.slide_index + '/' + totalSlides + '), dan aksen visual menggunakan Canvas 2D JavaScript (ctx) agar langsung bisa diekspor ke PNG.',
-            '3. Gunakan font sistem yang aman dan tajam (misalnya "Segoe UI", system-ui, sans-serif), fungsi word-wrap otomatis agar teks tidak pernah terpotong keluar kanvas, padding minimal 80px, dan kontras warna yang kuat.',
-            '4. JANGAN memakai gambar eksternal dari URL luar (agar canvas tidak terkena CORS taint saat diexport ke PNG). Gunakan bentuk geometris/ilustrasi Canvas 2D bila perlu.',
-            '5. Pastikan saat halaman dibuka langsung tergambar sempurna di <canvas> tanpa perlu klik tombol apa pun.',
+            'ATURAN KODE CANVAS JAVASCRIPT (WAJIB DIPATUHI):',
+            '1. Berikan HANYA kode JavaScript murni di dalam SATU blok kode ```javascript ... ```.',
+            '2. JANGAN sertakan tag HTML apa pun (tanpa <!DOCTYPE>, <html>, <head>, <body>, <style>, atau <script>).',
+            '3. Elemen <canvas id="canvas" width="1080" height="1350"></canvas> serta variabel `canvas` dan `ctx = canvas.getContext(\'2d\')` sudah tersedia otomatis. Anda boleh langsung memakai `canvas` & `ctx` (atau `const canvas = document.getElementById(\'canvas\'); const ctx = canvas.getContext(\'2d\');`).',
+            `4. Gambar seluruh tata letak slide ${slide.slide_index}/${totalSlides} secara langsung ke Canvas 2D: latar belakang menarik, tipografi hirarkis dengan padding minimal 80px, fungsi word-wrap agar teks panjang otomatis turun baris dan tidak terpotong, badge nomor slide (${slide.slide_index}/${totalSlides}), dan elemen visual geometris/aksen yang selaras.`,
+            '5. Gunakan font sistem yang aman ("Segoe UI", system-ui, sans-serif) dan JANGAN memuat URL gambar eksternal agar hasil PNG selalu bisa diekspor langsung.',
         ];
         return lines.join('\n');
     }
 
     function renderCarouselStudio() {
-        const panel = $('#carousel-studio-panel');
         const content = getSelectedContent();
         const product = getSelectedProduct();
+        const hasSlides = Boolean(content && Array.isArray(content.slides) && content.slides.length > 0);
 
-        if (!content || !Array.isArray(content.slides) || content.slides.length === 0) {
-            panel.classList.add('hidden');
+        $('#no-slides-notice').classList.toggle('hidden', hasSlides);
+        $('#carousel-studio-body').classList.toggle('hidden', !hasSlides);
+
+        if (!hasSlides) {
+            $('#carousel-studio-title').textContent = 'Studio Desain Carousel';
+            $('#carousel-progress-badge').textContent = '0 / 0 slide siap';
             return;
         }
 
-        panel.classList.remove('hidden');
-        const readyCount = content.slides.filter((s) => s.has_html).length;
-        const total = content.slides.length;
+        const slides = content.slides;
+        const readyCount = slides.filter((s) => s.has_html).length;
+        const total = slides.length;
 
-        $('#carousel-studio-title').textContent = `Studio Carousel: ${content.title}`;
+        if (!slides.some((s) => s.slide_index === state.activeSlideIndex)) {
+            state.activeSlideIndex = slides[0].slide_index;
+        }
+
+        $('#carousel-studio-title').textContent = content.title;
         $('#carousel-progress-badge').textContent = `${readyCount} / ${total} slide siap`;
         $('#studio-caption-input').value = content.caption || '';
         $('#download-progress-status').textContent = '';
 
-        const listEl = $('#carousel-slides-list');
-        listEl.innerHTML = '';
+        // Render Slide Selector Bar (Focus ONE slide at a time)
+        const selectorBar = $('#slide-selector-bar');
+        selectorBar.innerHTML = '';
 
-        content.slides.forEach((slide) => {
-            const card = document.createElement('article');
-            card.className = 'slide-card';
+        slides.forEach((s) => {
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `slide-pill${s.slide_index === state.activeSlideIndex ? ' active' : ''}`;
+            pill.setAttribute('role', 'tab');
+            pill.setAttribute('aria-selected', s.slide_index === state.activeSlideIndex ? 'true' : 'false');
 
-            const head = document.createElement('div');
-            head.className = 'slide-card-head';
+            const dot = document.createElement('span');
+            dot.className = `slide-pill-dot${s.has_html ? ' ready' : ''}`;
 
-            const titleWrap = document.createElement('div');
-            const titleEl = document.createElement('h3');
-            titleEl.className = 'slide-card-title';
-            titleEl.textContent = `Carousel ${slide.slide_index}: ${slide.slide_title}`;
-            titleWrap.appendChild(titleEl);
+            const lbl = document.createElement('span');
+            lbl.textContent = `Carousel ${s.slide_index}`;
 
-            const statusPill = document.createElement('span');
-            statusPill.className = `slide-status-pill${slide.has_html ? ' ready' : ''}`;
-            statusPill.textContent = slide.has_html ? 'Desain HTML Tersimpan' : 'Belum Ada Desain';
-
-            head.appendChild(titleWrap);
-            head.appendChild(statusPill);
-            card.appendChild(head);
-
-            if (slide.slide_summary) {
-                const brief = document.createElement('pre');
-                brief.className = 'slide-brief';
-                brief.style.whiteSpace = 'pre-wrap';
-                brief.style.fontFamily = 'inherit';
-                brief.style.margin = '0 0 12px';
-                brief.textContent = slide.slide_summary;
-                card.appendChild(brief);
-            }
-
-            const slidePrompt = buildSlideDesignPrompt(product, content, slide, total);
-
-            const aiBar = document.createElement('div');
-            aiBar.className = 'slide-ai-bar';
-
-            const claudeBtn = document.createElement('button');
-            claudeBtn.type = 'button';
-            claudeBtn.className = 'btn btn-claude btn-sm';
-            claudeBtn.textContent = `Olah Desain Slide ${slide.slide_index} di Claude`;
-
-            const chatgptBtn = document.createElement('button');
-            chatgptBtn.type = 'button';
-            chatgptBtn.className = 'btn btn-chatgpt btn-sm';
-            chatgptBtn.textContent = `Olah Desain Slide ${slide.slide_index} di ChatGPT`;
-
-            const copySlidePromptBtn = document.createElement('button');
-            copySlidePromptBtn.type = 'button';
-            copySlidePromptBtn.className = 'btn btn-ghost btn-sm';
-            copySlidePromptBtn.textContent = 'Salin Prompt Desain';
-            copySlidePromptBtn.addEventListener('click', async () => {
-                const ok = await copyToClipboard(slidePrompt);
-                showToast(ok ? `Prompt desain Slide ${slide.slide_index} disalin.` : 'Gagal menyalin.');
+            pill.appendChild(dot);
+            pill.appendChild(lbl);
+            pill.addEventListener('click', () => {
+                state.activeSlideIndex = s.slide_index;
+                renderCarouselStudio();
             });
-
-            aiBar.appendChild(claudeBtn);
-            aiBar.appendChild(chatgptBtn);
-            aiBar.appendChild(copySlidePromptBtn);
-            card.appendChild(aiBar);
-
-            const workspace = document.createElement('div');
-            workspace.className = 'slide-workspace';
-
-            const codeCol = document.createElement('div');
-            codeCol.className = 'slide-code-col';
-
-            const label = document.createElement('label');
-            const textareaId = `slide-html-${content.id}-${slide.slide_index}`;
-            label.setAttribute('for', textareaId);
-            label.textContent = `Tempel Kode Canvas HTML (Slide ${slide.slide_index})`;
-            label.style.fontSize = '0.84rem';
-            label.style.fontWeight = '600';
-
-            const textarea = document.createElement('textarea');
-            textarea.id = textareaId;
-            textarea.rows = 8;
-            textarea.className = 'mono-input';
-            textarea.placeholder = 'Tempel kode HTML <canvas> dari Claude atau ChatGPT di sini (boleh termasuk ```html ... ```)...';
-            textarea.value = slide.html_code || '';
-
-            const codeActions = document.createElement('div');
-            codeActions.className = 'slide-code-actions';
-
-            const providerRow = document.createElement('div');
-            providerRow.className = 'provider-switch';
-            providerRow.style.width = '180px';
-            const radioName = `slide_provider_${content.id}_${slide.slide_index}`;
-
-            ['claude', 'chatgpt'].forEach((prov) => {
-                const opt = document.createElement('label');
-                opt.className = 'provider-option';
-                opt.style.padding = '5px 8px';
-                opt.style.fontSize = '0.8rem';
-                const radio = document.createElement('input');
-                radio.type = 'radio';
-                radio.name = radioName;
-                radio.value = prov;
-                radio.checked = (slide.ai_provider || 'claude') === prov;
-                const span = document.createElement('span');
-                span.textContent = prov === 'claude' ? 'Claude' : 'ChatGPT';
-                opt.appendChild(radio);
-                opt.appendChild(span);
-                providerRow.appendChild(opt);
-            });
-
-            const btnGroup = document.createElement('div');
-            btnGroup.style.display = 'flex';
-            btnGroup.style.gap = '8px';
-            btnGroup.style.flexWrap = 'wrap';
-
-            const previewBtn = document.createElement('button');
-            previewBtn.type = 'button';
-            previewBtn.className = 'btn btn-ghost btn-sm';
-            previewBtn.textContent = 'Pratinjau';
-
-            const saveHtmlBtn = document.createElement('button');
-            saveHtmlBtn.type = 'button';
-            saveHtmlBtn.className = 'btn btn-primary btn-sm';
-            saveHtmlBtn.textContent = 'Simpan HTML';
-
-            btnGroup.appendChild(previewBtn);
-            btnGroup.appendChild(saveHtmlBtn);
-            codeActions.appendChild(providerRow);
-            codeActions.appendChild(btnGroup);
-
-            codeCol.appendChild(label);
-            codeCol.appendChild(textarea);
-            codeCol.appendChild(codeActions);
-
-            const previewCol = document.createElement('div');
-            previewCol.className = 'slide-preview-col';
-
-            const previewBox = document.createElement('div');
-            previewBox.className = 'canvas-preview-box';
-
-            const dlSingleBtn = document.createElement('button');
-            dlSingleBtn.type = 'button';
-            dlSingleBtn.className = 'btn btn-ghost btn-sm';
-            dlSingleBtn.textContent = `Unduh PNG Slide ${slide.slide_index}`;
-            dlSingleBtn.disabled = !slide.has_html;
-
-            async function refreshSlidePreview(rawHtml) {
-                const trimmed = (rawHtml || '').trim();
-                if (!trimmed) {
-                    previewBox.innerHTML = '';
-                    const empty = document.createElement('div');
-                    empty.className = 'canvas-preview-empty';
-                    empty.textContent = 'Belum ada kode HTML canvas untuk dirender.';
-                    previewBox.appendChild(empty);
-                    dlSingleBtn.disabled = true;
-                    return;
-                }
-                previewBox.innerHTML = '';
-                const loading = document.createElement('div');
-                loading.className = 'canvas-preview-empty';
-                loading.textContent = 'Merender canvas HTML...';
-                previewBox.appendChild(loading);
-                try {
-                    const dataUrl = await renderHtmlCanvasToPng(trimmed);
-                    previewBox.innerHTML = '';
-                    const img = document.createElement('img');
-                    img.className = 'canvas-preview-img';
-                    img.src = dataUrl;
-                    img.alt = `Pratinjau Carousel ${slide.slide_index}`;
-                    previewBox.appendChild(img);
-                    dlSingleBtn.disabled = false;
-                } catch (err) {
-                    previewBox.innerHTML = '';
-                    const errEl = document.createElement('div');
-                    errEl.className = 'canvas-preview-empty';
-                    errEl.style.color = 'var(--danger)';
-                    errEl.textContent = err.message;
-                    previewBox.appendChild(errEl);
-                    dlSingleBtn.disabled = true;
-                }
-            }
-
-            const launchSlideAI = async (provider) => {
-                const targetRadio = card.querySelector(`input[name="${radioName}"][value="${provider}"]`);
-                if (targetRadio) targetRadio.checked = true;
-                await copyToClipboard(slidePrompt);
-                const encoded = encodeURIComponent(slidePrompt);
-                const url = provider === 'claude'
-                    ? `https://claude.ai/new?q=${encoded}`
-                    : `https://chatgpt.com/?q=${encoded}`;
-                window.open(url, '_blank', 'noopener,noreferrer');
-                showToast(`Membuka ${provider === 'claude' ? 'Claude' : 'ChatGPT'} untuk desain Slide ${slide.slide_index} (prompt disalin).`);
-            };
-
-            claudeBtn.addEventListener('click', () => launchSlideAI('claude'));
-            chatgptBtn.addEventListener('click', () => launchSlideAI('chatgpt'));
-
-            previewBtn.addEventListener('click', async () => {
-                let code = textarea.value;
-                if (!code.trim()) {
-                    showToast('Tempel kode HTML terlebih dahulu.');
-                    return;
-                }
-                try {
-                    const fmt = await apiRequest('format_html_code', { method: 'POST', body: { html_code: code } });
-                    code = fmt.html_code;
-                    textarea.value = code;
-                } catch (_) {
-                    // let render attempt handle or report
-                }
-                await refreshSlidePreview(code);
-            });
-
-            saveHtmlBtn.addEventListener('click', async () => {
-                const checked = card.querySelector(`input[name="${radioName}"]:checked`);
-                const provider = checked ? checked.value : 'claude';
-                try {
-                    saveHtmlBtn.disabled = true;
-                    await apiRequest('save_slide_html', {
-                        method: 'POST',
-                        body: {
-                            aicontent_id: content.id,
-                            slide_index: slide.slide_index,
-                            slide_title: slide.slide_title,
-                            ai_provider: provider,
-                            html_code: textarea.value,
-                        },
-                    });
-                    await loadWorkspace();
-                    showToast(`Desain HTML Slide ${slide.slide_index} tersimpan.`);
-                } catch (err) {
-                    showToast(err.message);
-                } finally {
-                    saveHtmlBtn.disabled = false;
-                }
-            });
-
-            dlSingleBtn.addEventListener('click', async () => {
-                const code = textarea.value.trim() || slide.html_code;
-                if (!code) return;
-                try {
-                    const dataUrl = await renderHtmlCanvasToPng(code);
-                    const blob = dataUrlToBlob(dataUrl);
-                    const prefix = slugifyFilename(content.title, 'carousel');
-                    triggerBlobDownload(blob, `${prefix}-slide-${String(slide.slide_index).padStart(2, '0')}.png`);
-                } catch (err) {
-                    showToast(err.message);
-                }
-            });
-
-            previewCol.appendChild(previewBox);
-            previewCol.appendChild(dlSingleBtn);
-
-            workspace.appendChild(codeCol);
-            workspace.appendChild(previewCol);
-            card.appendChild(workspace);
-            listEl.appendChild(card);
-
-            refreshSlidePreview(slide.html_code || '');
+            selectorBar.appendChild(pill);
         });
+
+        const slide = slides.find((s) => s.slide_index === state.activeSlideIndex) || slides[0];
+        const workspaceHost = $('#active-slide-workspace');
+        workspaceHost.innerHTML = '';
+
+        const card = document.createElement('article');
+        card.className = 'slide-card';
+
+        const head = document.createElement('div');
+        head.className = 'slide-card-head';
+
+        const titleEl = document.createElement('h3');
+        titleEl.className = 'slide-card-title';
+        titleEl.textContent = `Carousel ${slide.slide_index} dari ${total}: ${slide.slide_title}`;
+
+        const statusPill = document.createElement('span');
+        statusPill.className = `slide-status-pill${slide.has_html ? ' ready' : ''}`;
+        statusPill.textContent = slide.has_html ? 'Desain JS Tersimpan' : 'Belum Ada Desain';
+
+        head.appendChild(titleEl);
+        head.appendChild(statusPill);
+        card.appendChild(head);
+
+        if (slide.slide_summary) {
+            const brief = document.createElement('pre');
+            brief.className = 'slide-brief';
+            brief.style.whiteSpace = 'pre-wrap';
+            brief.style.fontFamily = 'inherit';
+            brief.style.margin = '0 0 12px';
+            brief.textContent = slide.slide_summary;
+            card.appendChild(brief);
+        }
+
+        const slidePrompt = buildSlideDesignPrompt(product, content, slide, total);
+
+        const aiBar = document.createElement('div');
+        aiBar.className = 'slide-ai-bar';
+
+        const claudeBtn = document.createElement('button');
+        claudeBtn.type = 'button';
+        claudeBtn.className = 'btn btn-claude btn-sm';
+        claudeBtn.textContent = `Buat Kode JS di Claude (Slide ${slide.slide_index})`;
+
+        const chatgptBtn = document.createElement('button');
+        chatgptBtn.type = 'button';
+        chatgptBtn.className = 'btn btn-chatgpt btn-sm';
+        chatgptBtn.textContent = `Buat Kode JS di ChatGPT (Slide ${slide.slide_index})`;
+
+        const copySlidePromptBtn = document.createElement('button');
+        copySlidePromptBtn.type = 'button';
+        copySlidePromptBtn.className = 'btn btn-ghost btn-sm';
+        copySlidePromptBtn.textContent = 'Salin Prompt Desain';
+        copySlidePromptBtn.addEventListener('click', async () => {
+            const ok = await copyToClipboard(slidePrompt);
+            showToast(ok ? `Prompt desain Slide ${slide.slide_index} disalin.` : 'Gagal menyalin.');
+        });
+
+        aiBar.appendChild(claudeBtn);
+        aiBar.appendChild(chatgptBtn);
+        aiBar.appendChild(copySlidePromptBtn);
+        card.appendChild(aiBar);
+
+        const workspace = document.createElement('div');
+        workspace.className = 'slide-workspace';
+
+        const codeCol = document.createElement('div');
+        codeCol.className = 'slide-code-col';
+
+        const labelRow = document.createElement('div');
+        labelRow.className = 'label-row';
+
+        const label = document.createElement('label');
+        const textareaId = `slide-code-${content.id}-${slide.slide_index}`;
+        label.setAttribute('for', textareaId);
+        label.textContent = `Kode JavaScript Canvas (Slide ${slide.slide_index})`;
+        label.style.fontSize = '0.84rem';
+        label.style.fontWeight = '600';
+
+        const extractBtn = document.createElement('button');
+        extractBtn.type = 'button';
+        extractBtn.className = 'btn-link';
+        extractBtn.textContent = 'Bersihkan Blok Kode';
+
+        labelRow.appendChild(label);
+        labelRow.appendChild(extractBtn);
+
+        const textarea = document.createElement('textarea');
+        textarea.id = textareaId;
+        textarea.rows = 12;
+        textarea.className = 'mono-input';
+        textarea.placeholder = 'Tempel kode JavaScript canvas dari Claude atau ChatGPT di sini (boleh termasuk ```javascript ... ```).';
+        textarea.value = slide.html_code || '';
+
+        const codeActions = document.createElement('div');
+        codeActions.className = 'slide-code-actions';
+
+        const providerRow = document.createElement('div');
+        providerRow.className = 'provider-switch';
+        providerRow.style.width = '180px';
+        const radioName = `slide_provider_${content.id}_${slide.slide_index}`;
+
+        ['claude', 'chatgpt'].forEach((prov) => {
+            const opt = document.createElement('label');
+            opt.className = 'provider-option';
+            opt.style.padding = '5px 8px';
+            opt.style.fontSize = '0.8rem';
+            const radio = document.createElement('input');
+            radio.type = 'radio';
+            radio.name = radioName;
+            radio.value = prov;
+            radio.checked = (slide.ai_provider || 'claude') === prov;
+            const span = document.createElement('span');
+            span.textContent = prov === 'claude' ? 'Claude' : 'ChatGPT';
+            opt.appendChild(radio);
+            opt.appendChild(span);
+            providerRow.appendChild(opt);
+        });
+
+        const btnGroup = document.createElement('div');
+        btnGroup.style.display = 'flex';
+        btnGroup.style.gap = '8px';
+        btnGroup.style.flexWrap = 'wrap';
+
+        const previewBtn = document.createElement('button');
+        previewBtn.type = 'button';
+        previewBtn.className = 'btn btn-ghost btn-sm';
+        previewBtn.textContent = 'Pratinjau';
+
+        const saveCodeBtn = document.createElement('button');
+        saveCodeBtn.type = 'button';
+        saveCodeBtn.className = 'btn btn-primary btn-sm';
+        saveCodeBtn.textContent = 'Simpan & Render';
+
+        btnGroup.appendChild(previewBtn);
+        btnGroup.appendChild(saveCodeBtn);
+        codeActions.appendChild(providerRow);
+        codeActions.appendChild(btnGroup);
+
+        codeCol.appendChild(labelRow);
+        codeCol.appendChild(textarea);
+        codeCol.appendChild(codeActions);
+
+        const previewCol = document.createElement('div');
+        previewCol.className = 'slide-preview-col';
+
+        const previewBox = document.createElement('div');
+        previewBox.className = 'canvas-preview-box';
+
+        const dlSingleBtn = document.createElement('button');
+        dlSingleBtn.type = 'button';
+        dlSingleBtn.className = 'btn btn-ghost btn-sm';
+        dlSingleBtn.textContent = `Unduh PNG Slide ${slide.slide_index}`;
+        dlSingleBtn.disabled = !slide.has_html;
+
+        async function refreshSlidePreview(rawCode) {
+            const trimmed = (rawCode || '').trim();
+            if (!trimmed) {
+                previewBox.innerHTML = '';
+                const empty = document.createElement('div');
+                empty.className = 'canvas-preview-empty';
+                empty.textContent = 'Belum ada kode JavaScript canvas untuk dirender.';
+                previewBox.appendChild(empty);
+                dlSingleBtn.disabled = true;
+                return;
+            }
+            previewBox.innerHTML = '';
+            const loading = document.createElement('div');
+            loading.className = 'canvas-preview-empty';
+            loading.textContent = 'Merender canvas...';
+            previewBox.appendChild(loading);
+            try {
+                const dataUrl = await renderCanvasCodeToPng(trimmed);
+                previewBox.innerHTML = '';
+                const img = document.createElement('img');
+                img.className = 'canvas-preview-img';
+                img.src = dataUrl;
+                img.alt = `Pratinjau Carousel ${slide.slide_index}`;
+                previewBox.appendChild(img);
+                dlSingleBtn.disabled = false;
+            } catch (err) {
+                previewBox.innerHTML = '';
+                const errEl = document.createElement('div');
+                errEl.className = 'canvas-preview-empty';
+                errEl.style.color = 'var(--danger)';
+                errEl.textContent = err.message;
+                previewBox.appendChild(errEl);
+                dlSingleBtn.disabled = true;
+            }
+        }
+
+        const launchSlideAI = async (provider) => {
+            const targetRadio = card.querySelector(`input[name="${radioName}"][value="${provider}"]`);
+            if (targetRadio) targetRadio.checked = true;
+            await copyToClipboard(slidePrompt);
+            const encoded = encodeURIComponent(slidePrompt);
+            const url = provider === 'claude'
+                ? `https://claude.ai/new?q=${encoded}`
+                : `https://chatgpt.com/?q=${encoded}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+            showToast(`Membuka ${provider === 'claude' ? 'Claude' : 'ChatGPT'} untuk desain Slide ${slide.slide_index} (prompt disalin).`);
+        };
+
+        claudeBtn.addEventListener('click', () => launchSlideAI('claude'));
+        chatgptBtn.addEventListener('click', () => launchSlideAI('chatgpt'));
+
+        extractBtn.addEventListener('click', () => {
+            if (!textarea.value.trim()) return;
+            textarea.value = unwrapCanvasCodeClient(textarea.value).code;
+            showToast('Blok kode dibersihkan.');
+        });
+
+        previewBtn.addEventListener('click', async () => {
+            const raw = textarea.value;
+            if (!raw.trim()) {
+                showToast('Tempel kode JavaScript canvas terlebih dahulu.');
+                return;
+            }
+            textarea.value = unwrapCanvasCodeClient(raw).code;
+            await refreshSlidePreview(textarea.value);
+        });
+
+        saveCodeBtn.addEventListener('click', async () => {
+            const checked = card.querySelector(`input[name="${radioName}"]:checked`);
+            const provider = checked ? checked.value : 'claude';
+            const cleaned = unwrapCanvasCodeClient(textarea.value).code;
+            textarea.value = cleaned;
+
+            try {
+                saveCodeBtn.disabled = true;
+                await apiRequest('save_slide_html', {
+                    method: 'POST',
+                    body: {
+                        aicontent_id: content.id,
+                        slide_index: slide.slide_index,
+                        slide_title: slide.slide_title,
+                        ai_provider: provider,
+                        html_code: cleaned,
+                    },
+                });
+                await loadWorkspace();
+                showToast(`Desain Slide ${slide.slide_index} tersimpan.`);
+            } catch (err) {
+                showToast(err.message);
+            } finally {
+                saveCodeBtn.disabled = false;
+            }
+        });
+
+        dlSingleBtn.addEventListener('click', async () => {
+            const code = textarea.value.trim() || slide.html_code;
+            if (!code) return;
+            try {
+                const dataUrl = await renderCanvasCodeToPng(code);
+                const blob = dataUrlToBlob(dataUrl);
+                const prefix = slugifyFilename(content.title, 'carousel');
+                triggerBlobDownload(blob, `${prefix}-slide-${String(slide.slide_index).padStart(2, '0')}.png`);
+            } catch (err) {
+                showToast(err.message);
+            }
+        });
+
+        previewCol.appendChild(previewBox);
+        previewCol.appendChild(dlSingleBtn);
+
+        workspace.appendChild(codeCol);
+        workspace.appendChild(previewCol);
+        card.appendChild(workspace);
+
+        // Slide Prev / Next Navigation
+        const currentPos = slides.findIndex((s) => s.slide_index === slide.slide_index);
+        const navFooter = document.createElement('div');
+        navFooter.className = 'slide-nav-footer';
+
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'btn btn-ghost btn-sm';
+        prevBtn.textContent = '← Slide Sebelumnya';
+        prevBtn.disabled = currentPos <= 0;
+        prevBtn.addEventListener('click', () => {
+            if (currentPos > 0) {
+                state.activeSlideIndex = slides[currentPos - 1].slide_index;
+                renderCarouselStudio();
+            }
+        });
+
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'btn btn-ghost btn-sm';
+        nextBtn.textContent = 'Slide Berikutnya →';
+        nextBtn.disabled = currentPos >= slides.length - 1;
+        nextBtn.addEventListener('click', () => {
+            if (currentPos < slides.length - 1) {
+                state.activeSlideIndex = slides[currentPos + 1].slide_index;
+                renderCarouselStudio();
+            }
+        });
+
+        navFooter.appendChild(prevBtn);
+        navFooter.appendChild(nextBtn);
+        card.appendChild(navFooter);
+
+        workspaceHost.appendChild(card);
+
+        refreshSlidePreview(slide.html_code || '');
     }
 
     $('#copy-caption-btn').addEventListener('click', async () => {
@@ -1611,13 +1719,13 @@ ${'</' + 'script>'}`;
 
         const readySlides = content.slides.filter((s) => s.has_html && s.html_code);
         if (readySlides.length === 0) {
-            showToast('Belum ada slide yang memiliki desain HTML tersimpan.');
+            showToast('Belum ada slide yang memiliki desain canvas tersimpan.');
             return;
         }
 
         if (readySlides.length < content.slides.length) {
             const proceed = window.confirm(
-                `Baru ${readySlides.length} dari ${content.slides.length} slide yang punya desain HTML. Tetap unduh slide yang sudah siap beserta caption.txt?`
+                `Baru ${readySlides.length} dari ${content.slides.length} slide yang punya desain canvas. Tetap unduh slide yang sudah siap beserta caption.txt?`
             );
             if (!proceed) return;
         }
@@ -1634,7 +1742,7 @@ ${'</' + 'script>'}`;
             for (let i = 0; i < readySlides.length; i += 1) {
                 const s = readySlides[i];
                 statusEl.textContent = `Merender gambar slide ${s.slide_index} (${i + 1}/${readySlides.length})...`;
-                const dataUrl = await renderHtmlCanvasToPng(s.html_code);
+                const dataUrl = await renderCanvasCodeToPng(s.html_code);
                 renderedFiles.push({
                     filename: `${prefix}-slide-${String(s.slide_index).padStart(2, '0')}.png`,
                     blob: dataUrlToBlob(dataUrl),
@@ -1651,7 +1759,6 @@ ${'</' + 'script>'}`;
             for (let i = 0; i < renderedFiles.length; i += 1) {
                 statusEl.textContent = `Mengunduh berkas ${i + 1}/${renderedFiles.length}: ${renderedFiles[i].filename}`;
                 triggerBlobDownload(renderedFiles[i].blob, renderedFiles[i].filename);
-                // Small stagger so browsers handle multiple sequential downloads cleanly.
                 await new Promise((r) => setTimeout(r, 320));
             }
 
@@ -1667,7 +1774,7 @@ ${'</' + 'script>'}`;
         }
     });
 
-    /* ---------------- Archive & Account ---------------- */
+    /* ---------------- Halaman 3 & 4: Archive & Account ---------------- */
 
     function renderArchiveFilterOptions() {
         const select = $('#archive-filter-product');
@@ -1700,12 +1807,12 @@ ${'</' + 'script>'}`;
         if (items.length === 0) {
             const empty = document.createElement('div');
             empty.className = 'empty-inline';
-            empty.textContent = 'Belum ada arsip JSON yang sesuai filter.';
+            empty.textContent = 'Belum ada konten yang sesuai filter.';
             listEl.appendChild(empty);
             return;
         }
 
-        items.forEach((item) => listEl.appendChild(createContentCard(item, true)));
+        items.forEach((item) => listEl.appendChild(createContentSummaryCard(item, true)));
     }
 
     $('#archive-filter-product').addEventListener('change', renderArchive);

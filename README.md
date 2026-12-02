@@ -7,9 +7,9 @@ Aplikasi web berbasis PHP dan RedBeanPHP untuk mengelola detail produk lewat waw
 1. **Autentikasi Username & Password**: Daftar akun, masuk, keluar, dan ubah password menggunakan session PHP dan `password_hash`.
 2. **Buat Produk via Wawancara AI**: Pilih tombol **Claude** atau **ChatGPT** agar AI mewawancarai Anda terkait detail produk, lalu simpan hasil kotak kode (JSON maupun deskriptif) ke akun Anda.
 3. **Diskusi Konten Carousel (JSON)**: Diskusikan ide konten carousel dengan Claude atau ChatGPT berdasarkan detail produk, lalu simpan hasil JSON yang berisi `judul`, `caption`, dan daftar slide `carousel` (`1..N`).
-4. **Desain Canvas HTML per Carousel & Multiple Download**:
-   - Setiap slide carousel memiliki tombol ke **Claude** dan **ChatGPT** untuk menghasilkan kode desain `<canvas>` HTML mandiri (`1080x1350`).
-   - Tempel dan simpan kode HTML per slide untuk melihat pratinjau langsung serta mengekspornya ke PNG di browser (`<iframe sandbox="allow-scripts">`).
+4. **Desain Canvas JavaScript per Carousel & Multiple Download**:
+   - Setiap slide carousel memiliki tombol ke **Claude** dan **ChatGPT** untuk menghasilkan kode desain JavaScript Canvas murni (`1080x1350`, tanpa tag HTML).
+   - Tempel dan simpan kode JavaScript per slide untuk melihat pratinjau PNG langsung di browser (`<iframe sandbox="allow-scripts">`).
    - Klik **Download Semua Gambar Carousel + Caption** untuk mengunduh seluruh slide PNG dan berkas `caption.txt` secara beruntun (*multiple download*).
 
 ## Menjalankan Secara Lokal

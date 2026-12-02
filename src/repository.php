@@ -490,9 +490,9 @@ function save_slide_html(int $userId, array $input): array
         return ['ok' => false, 'error' => 'Sumber AI harus Claude atau ChatGPT.'];
     }
 
-    $htmlCheck = normalize_html_code_input((string) ($input['html_code'] ?? ''));
-    if (!$htmlCheck['ok']) {
-        return ['ok' => false, 'error' => $htmlCheck['error']];
+    $codeCheck = normalize_canvas_code_input((string) ($input['html_code'] ?? $input['canvas_code'] ?? ''));
+    if (!$codeCheck['ok']) {
+        return ['ok' => false, 'error' => $codeCheck['error']];
     }
 
     $slide = R::findOne(
@@ -511,7 +511,7 @@ function save_slide_html(int $userId, array $input): array
 
     $slide->slide_title = trim((string) ($input['slide_title'] ?? ('Carousel ' . $slideIndex)));
     $slide->ai_provider = $provider;
-    $slide->html_code = $htmlCheck['html'];
+    $slide->html_code = $codeCheck['code'];
     $slide->updated_at = now_iso();
     R::store($slide);
 

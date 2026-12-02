@@ -1049,6 +1049,117 @@ button:focus-visible {
     padding: 16px;
 }
 
+/* Focused Content View & Summary Cards */
+.focus-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.focus-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.focus-subtabs {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    gap: 4px;
+    background: var(--bg-subtle);
+    padding: 4px;
+    border-radius: var(--radius-sm);
+}
+
+.focus-plan-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.content-summary-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.content-summary-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    background: #FCFBF8;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.content-summary-info {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.slide-selector-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.slide-pill {
+    border: 1px solid var(--border-strong);
+    background: #FFFFFF;
+    color: var(--ink-primary);
+    border-radius: var(--radius-sm);
+    padding: 7px 13px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.slide-pill:hover {
+    background: var(--bg-subtle);
+}
+
+.slide-pill.active {
+    background: var(--ink-primary);
+    border-color: var(--ink-primary);
+    color: #FFFFFF;
+}
+
+.slide-pill-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border-strong);
+}
+
+.slide-pill-dot.ready {
+    background: #22C55E;
+}
+
+.slide-nav-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
 /* Toast */
 .toast {
     position: fixed;
@@ -1089,6 +1200,10 @@ button:focus-visible {
     }
 
     .slide-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .focus-plan-grid {
         grid-template-columns: 1fr;
     }
 }

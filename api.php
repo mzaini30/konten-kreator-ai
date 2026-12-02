@@ -239,16 +239,17 @@ switch ($action) {
         }
         json_response(['ok' => true, 'content' => $res['content']]);
 
+    case 'format_canvas_code':
     case 'format_html_code':
         $user = current_user();
         if (!$user) {
             json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
         }
-        $check = normalize_html_code_input((string) ($input['html_code'] ?? ''));
+        $check = normalize_canvas_code_input((string) ($input['html_code'] ?? $input['canvas_code'] ?? ''));
         if (!$check['ok']) {
             json_response(['ok' => false, 'error' => $check['error']], 422);
         }
-        json_response(['ok' => true, 'html_code' => $check['html']]);
+        json_response(['ok' => true, 'html_code' => $check['code'], 'kind' => $check['kind']]);
 
     case 'save_slide_html':
         $user = current_user();

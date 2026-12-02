@@ -188,33 +188,36 @@ function normalize_product_detail_input(string $raw): array
 }
 
 /**
- * Unwraps optional markdown code fences around HTML canvas code.
+ * Unwraps optional markdown code fences around JavaScript (or HTML) canvas code.
  *
- * @return array{ok: bool, html?: string, error?: string}
+ * @return array{ok: bool, code?: string, kind?: string, error?: string}
  */
-function normalize_html_code_input(string $raw): array
+function normalize_canvas_code_input(string $raw): array
 {
     $trimmed = trim($raw);
     if ($trimmed === '') {
-        return ['ok' => false, 'error' => 'Kode HTML canvas tidak boleh kosong.'];
+        return ['ok' => false, 'error' => 'Kode JavaScript canvas tidak boleh kosong.'];
     }
 
     $unwrapped = $trimmed;
-    if (preg_match('/^```(?:html|htm)?\s*\R([\s\S]*?)\R```$/i', $trimmed, $matches)) {
+    if (preg_match('/^```[a-zA-Z0-9_-]*\s*\R([\s\S]*?)\R```$/', $trimmed, $matches)) {
         $unwrapped = trim($matches[1]);
-    } elseif (preg_match('/```(?:html|htm)?\s*\R([\s\S]*?)\R```/i', $trimmed, $matches)) {
+    } elseif (preg_match('/```(?:javascript|js|html|htm)?\s*\R([\s\S]*?)\R```/i', $trimmed, $matches)) {
         $candidate = trim($matches[1]);
         if ($candidate !== '') {
             $unwrapped = $candidate;
         }
     }
 
-    if ($unwrapped === '' || strpos($unwrapped, '<') === false || strpos($unwrapped, '>') === false) {
-        return ['ok' => false, 'error' => 'Kode yang ditempel tidak terlihat seperti kode HTML yang valid.'];
+    if ($unwrapped === '') {
+        return ['ok' => false, 'error' => 'Isi kode di dalam blok kode tidak boleh kosong.'];
     }
+
+    $isHtml = preg_match('/^\s*<(?:!doctype|html|head|body|canvas|div|svg|script)\b/i', $unwrapped) === 1;
 
     return [
         'ok' => true,
-        'html' => $unwrapped,
+        'code' => $unwrapped,
+        'kind' => $isHtml ? 'html' : 'js',
     ];
 }
