@@ -464,6 +464,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js?v=6"></script>
+    <script src="assets/app.js?v=7"></script>
 </body>
 </html>

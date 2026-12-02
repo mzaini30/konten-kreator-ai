@@ -760,21 +760,26 @@
         lines.push('');
 
         if (goal === 'carousel_plan') {
+            lines.push('ATURAN COPYWRITING CAROUSEL:');
+            lines.push('- Slide 1 (Cover): Gunakan hook yang tajam & memicu rasa penasaran atau pain point nyata audiens (maksimal 6–8 kata, bukan judul artikel biasa) + sub-hook singkat 1 kalimat.');
+            lines.push('- Slide isi: Ringkas dan padat (maksimal 1–2 poin inti per slide agar mudah dibaca di kanvas 1080x1350).');
+            lines.push('- Hindari emoji di judul/isi slide (cukup di teks caption bila diperlukan).');
+            lines.push('');
             if (mode === 'ask_first') {
                 lines.push('INSTRUKSI DISKUSI:');
-                lines.push('1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 2 sampai 4 pertanyaan singkat untuk menentukan sudut pandang, jumlah slide carousel, dan target CTA.');
+                lines.push('1. Mari berdiskusi dulu sebelum membuat hasil akhir. Ajukan 2 sampai 4 pertanyaan singkat untuk menentukan pain point utama, sudut pandang hook Slide 1, jumlah slide carousel, dan target CTA.');
                 lines.push('2. Setelah diskusi selesai, tuliskan hasil akhirnya dalam SATU blok kode JSON murni (```json ... ```) dengan struktur:');
                 lines.push('   {');
                 lines.push('     "judul": "Judul Konten Carousel",');
                 lines.push('     "caption": "Teks caption lengkap siap posting + CTA + hashtag",');
                 lines.push('     "carousel": [');
-                lines.push('       { "slide": 1, "judul_slide": "...", "poin_bahasan": "...", "catatan_visual": "..." },');
-                lines.push('       { "slide": 2, "judul_slide": "...", "poin_bahasan": "...", "catatan_visual": "..." }');
+                lines.push('       { "slide": 1, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." },');
+                lines.push('       { "slide": 2, "judul_slide": "...", "subjudul": "...", "poin_bahasan": "...", "catatan_visual": "..." }');
                 lines.push('     ]');
                 lines.push('   }');
             } else {
                 lines.push('INSTRUKSI OUTPUT:');
-                lines.push('Hasilkan rencana konten carousel lengkap dalam SATU blok kode JSON murni (```json ... ```) dengan key "judul", "caption", dan array "carousel" (berisi objek per slide: "slide", "judul_slide", "poin_bahasan", "catatan_visual").');
+                lines.push('Hasilkan rencana konten carousel lengkap dalam SATU blok kode JSON murni (```json ... ```) dengan key "judul", "caption", dan array "carousel" (berisi objek per slide: "slide", "judul_slide", "subjudul", "poin_bahasan", "catatan_visual").');
             }
         } else if (mode === 'ask_first') {
             lines.push('INSTRUKSI DISKUSI:');
@@ -1230,12 +1235,15 @@ ${'</' + 'script>'}
             `DETAIL BAHASAN SLIDE ${slide.slide_index} (${slide.slide_title}):`,
             slide.slide_summary || JSON.stringify(slide.slide_data || {}, null, 2),
             '',
-            'ATURAN KODE CANVAS JAVASCRIPT (WAJIB DIPATUHI):',
-            '1. Berikan HANYA kode JavaScript murni di dalam SATU blok kode ```javascript ... ```.',
-            '2. JANGAN sertakan tag HTML apa pun (tanpa <!DOCTYPE>, <html>, <head>, <body>, <style>, atau <script>).',
-            '3. Elemen <canvas id="canvas" width="1080" height="1350"></canvas> serta variabel `canvas` dan `ctx = canvas.getContext(\'2d\')` sudah tersedia otomatis. Anda boleh langsung memakai `canvas` & `ctx` (atau `const canvas = document.getElementById(\'canvas\'); const ctx = canvas.getContext(\'2d\');`).',
-            `4. Gambar seluruh tata letak slide ${slide.slide_index}/${totalSlides} secara langsung ke Canvas 2D: latar belakang menarik, tipografi hirarkis dengan padding minimal 80px, fungsi word-wrap agar teks panjang otomatis turun baris dan tidak terpotong, badge nomor slide (${slide.slide_index}/${totalSlides}), dan elemen visual geometris/aksen yang selaras.`,
-            '5. Gunakan font sistem yang aman ("Segoe UI", system-ui, sans-serif) dan JANGAN memuat URL gambar eksternal agar hasil PNG selalu bisa diekspor langsung.',
+            'ATURAN KODE & TATA LETAK CANVAS JAVASCRIPT (WAJIB DIPATUHI):',
+            '1. Berikan HANYA kode JavaScript murni di dalam SATU blok kode ```javascript ... ```. JANGAN sertakan tag HTML apa pun (tanpa <!DOCTYPE>, <html>, <head>, <body>, <style>, atau <script>).',
+            '2. Elemen <canvas id="canvas" width="1080" height="1350"></canvas> serta variabel `canvas` dan `ctx = canvas.getContext(\'2d\')` sudah tersedia otomatis.',
+            `3. PEMBAGIAN ZONA ANTI-TABRAKAN (1080x1350, padding 88px):`,
+            `   - Zona Header (y: 88..170): Badge nomor slide (${slide.slide_index}/${totalSlides}) + nama/kategori singkat.`,
+            '   - Zona Konten Utama (y: 230..1060): Hitung posisi `y` secara DINAMIS (`cursorY += ...`) berdasarkan tinggi baris hasil `wrapLines`, bukan angka `y` terpisah yang bisa menabrak! Sebar konten secara seimbang di area tengah-atas agar tidak ada area kosong jomplang di bagian atas.',
+            '   - Zona Footer (y: 1150..1262): Ajakan geser / indikator slide dengan panah vektor bersih di pojok kanan bawah.',
+            '4. ANTI-OVERLAP & TANPA EMOJI: Jika menggambar kartu/ilustrasi Canvas 2D, tempatkan di kotak area terpisah yang tidak pernah menyentuh bounding box teks. DILARANG memakai emoji Unicode (seperti 🤔, 👉, 🔥) di `ctx.fillText` karena tampil kasar di desktop; gambar ikon geometris bersih dengan Canvas 2D bila perlu.',
+            '5. DESAIN EDITORIAL BERSIH: Hindari dekorasi klise (grid titik-titik acak, lingkaran pojok tanpa fungsi, atau underline sepanjang baris). Gunakan kontras kuat, hierarki tipografi tegas (judul tebal + subjudul/poin lebih ringan), dan JANGAN memuat URL gambar eksternal.',
         ];
         return lines.join('\n');
     }
