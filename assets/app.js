@@ -10,9 +10,23 @@
         products: [],
         contents: [],
         selectedProductId: null,
+        editingProduct: false,
         searchQuery: '',
         promptDirty: false,
     };
+
+    const DEFAULT_INTERVIEW_PROMPT = [
+        'Saya ingin mendokumentasikan detail produk saya melalui wawancara singkat sebelum membuat konten pemasaran.',
+        '',
+        'Tolong wawancarai saya secara bertahap (ajukan 1 sampai 3 pertanyaan per giliran, jangan langsung menyimpulkan) untuk menggali:',
+        '1. Nama dan kategori produk',
+        '2. Masalah utama yang diselesaikan serta keunggulan utama (USP)',
+        '3. Target audiens yang paling relevan',
+        '4. Harga, paket, atau penawaran saat ini',
+        '5. Gaya bahasa (tone) brand dan Call to Action (CTA)',
+        '',
+        'Setelah informasi cukup, rangkum seluruh detail produk tersebut di dalam SATU kotak kode (```json ... ```) berbentuk JSON terstruktur (atau bentuk deskriptif di dalam kotak kode jika lebih sesuai), dengan field seperti "nama_produk", "kategori", "harga", "target_audiens", "keunggulan_utama", "deskripsi", "gaya_bahasa", dan "cta", agar mudah saya salin dan simpan.',
+    ].join('\n');
 
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -235,8 +249,7 @@
             if (!q) return true;
             return (
                 p.name.toLowerCase().includes(q) ||
-                (p.category || '').toLowerCase().includes(q) ||
-                (p.description || '').toLowerCase().includes(q)
+                (p.detail_content || '').toLowerCase().includes(q)
             );
         });
 
@@ -244,7 +257,7 @@
             const empty = document.createElement('div');
             empty.className = 'empty-inline';
             empty.textContent = state.products.length === 0
-                ? 'Belum ada produk. Isi form Detail Produk di kanan lalu klik Simpan.'
+                ? 'Belum ada produk. Klik Claude atau ChatGPT di kanan untuk wawancara produk, lalu simpan hasilnya.'
                 : 'Tidak ada produk yang cocok dengan pencarian.';
             listEl.appendChild(empty);
             return;
@@ -264,10 +277,12 @@
             meta.className = 'product-item-meta';
 
             const cat = document.createElement('span');
-            cat.textContent = p.category || 'Tanpa kategori';
+            const providerLabel = p.ai_provider === 'chatgpt' ? 'ChatGPT' : 'Claude';
+            const formatLabel = p.detail_format === 'json' ? 'JSON' : 'Deskriptif';
+            cat.textContent = `${providerLabel} • ${formatLabel}`;
 
             const count = document.createElement('span');
-            count.textContent = `${p.content_count || 0} JSON`;
+            count.textContent = `${p.content_count || 0} Konten`;
 
             meta.appendChild(cat);
             meta.appendChild(count);
@@ -276,6 +291,7 @@
 
             btn.addEventListener('click', () => {
                 state.selectedProductId = p.id;
+                state.editingProduct = false;
                 state.promptDirty = false;
                 resetContentForm();
                 renderProductList();
@@ -291,43 +307,137 @@
         renderProductList();
     });
 
+    function resetInterviewPrompt() {
+        const el = $('#interview-prompt-preview');
+        if (el) el.value = DEFAULT_INTERVIEW_PROMPT;
+    }
+
     function clearProductForm() {
         $('#product-id').value = '';
         $('#product-form').reset();
-        $('#product-form-heading').textContent = 'Buat Produk Baru';
-        $('#delete-product-btn').classList.add('hidden');
+        $('#product-detail-live-status').textContent = '';
+        $('#product-detail-live-status').className = 'json-status';
         $('#product-status').textContent = '';
+        $('#save-product-btn').textContent = 'Simpan Produk ke Akun';
     }
 
     $('#new-product-btn').addEventListener('click', () => {
         state.selectedProductId = null;
+        state.editingProduct = false;
         state.promptDirty = false;
         clearProductForm();
         resetContentForm();
         renderProductList();
         syncSelectedProductUI();
-        $('#product-name').focus();
     });
+
+    function renderProductDetailViewer(product) {
+        const viewer = $('#product-detail-viewer');
+        viewer.innerHTML = '';
+
+        const providerEl = $('#product-view-provider');
+        providerEl.className = `provider-tag ${product.ai_provider === 'chatgpt' ? 'chatgpt' : 'claude'}`;
+        providerEl.textContent = product.ai_provider === 'chatgpt' ? 'ChatGPT' : 'Claude';
+
+        $('#product-view-format').textContent = product.detail_format === 'json' ? 'JSON' : 'Deskriptif';
+        $('#product-view-updated').textContent = formatDateId(product.updated_at || product.created_at);
+
+        if (product.detail_format === 'json' && product.parsed_detail && typeof product.parsed_detail === 'object') {
+            const tabs = document.createElement('div');
+            tabs.className = 'json-viewer-tabs';
+
+            const tabStruct = document.createElement('button');
+            tabStruct.type = 'button';
+            tabStruct.className = 'viewer-tab active';
+            tabStruct.textContent = 'Terstruktur';
+
+            const tabRaw = document.createElement('button');
+            tabRaw.type = 'button';
+            tabRaw.className = 'viewer-tab';
+            tabRaw.textContent = 'Raw JSON';
+
+            tabs.appendChild(tabStruct);
+            tabs.appendChild(tabRaw);
+            viewer.appendChild(tabs);
+
+            const structView = document.createElement('div');
+            structView.className = 'json-tree';
+            const entries = Array.isArray(product.parsed_detail)
+                ? product.parsed_detail.map((v, i) => [`Item #${i + 1}`, v])
+                : Object.entries(product.parsed_detail);
+
+            entries.forEach(([k, v]) => {
+                const row = document.createElement('div');
+                row.className = 'tree-row';
+                const keyEl = document.createElement('span');
+                keyEl.className = 'tree-key';
+                keyEl.textContent = `${k}:`;
+                row.appendChild(keyEl);
+                row.appendChild(buildTreeElement(v));
+                structView.appendChild(row);
+            });
+
+            const rawView = document.createElement('pre');
+            rawView.className = 'json-pre hidden';
+            rawView.textContent = product.detail_content || '';
+
+            tabStruct.addEventListener('click', () => {
+                tabStruct.classList.add('active');
+                tabRaw.classList.remove('active');
+                structView.classList.remove('hidden');
+                rawView.classList.add('hidden');
+            });
+
+            tabRaw.addEventListener('click', () => {
+                tabRaw.classList.add('active');
+                tabStruct.classList.remove('active');
+                rawView.classList.remove('hidden');
+                structView.classList.add('hidden');
+            });
+
+            viewer.appendChild(structView);
+            viewer.appendChild(rawView);
+        } else {
+            const textBox = document.createElement('div');
+            textBox.className = 'text-detail-box';
+            textBox.textContent = product.detail_content || '';
+            viewer.appendChild(textBox);
+        }
+    }
 
     function syncSelectedProductUI() {
         const product = getSelectedProduct();
         const hasProduct = Boolean(product);
+        const showCreateOrEditForm = !hasProduct || state.editingProduct;
+
+        if (!$('#interview-prompt-preview').value.trim()) {
+            resetInterviewPrompt();
+        }
+
+        $('#product-view-wrap').classList.toggle('hidden', !hasProduct || state.editingProduct);
+        $('#product-interview-wrap').classList.toggle('hidden', hasProduct);
+        $('#product-form').classList.toggle('hidden', !showCreateOrEditForm);
+        $('#edit-product-btn').classList.toggle('hidden', !hasProduct || state.editingProduct);
+        $('#cancel-edit-product-btn').classList.toggle('hidden', !hasProduct || !state.editingProduct);
+        $('#delete-product-btn').classList.toggle('hidden', !hasProduct);
 
         if (product) {
-            $('#product-id').value = String(product.id);
-            $('#product-name').value = product.name || '';
-            $('#product-category').value = product.category || '';
-            $('#product-price').value = product.price || '';
-            $('#product-audience').value = product.target_audience || '';
-            $('#product-tone').value = product.tone || '';
-            $('#product-usp').value = product.usp || '';
-            $('#product-description').value = product.description || '';
-            $('#product-cta').value = product.cta || '';
-            $('#product-form-heading').textContent = `Detail Produk: ${product.name}`;
-            $('#delete-product-btn').classList.remove('hidden');
+            if (state.editingProduct) {
+                $('#product-form-heading').textContent = `Edit Produk: ${product.name}`;
+                $('#product-id').value = String(product.id);
+                $('#product-name').value = product.name || '';
+                const pRadio = document.querySelector(`input[name="product_ai_provider"][value="${product.ai_provider || 'claude'}"]`);
+                if (pRadio) pRadio.checked = true;
+                $('#product-detail-input').value = product.detail_content || '';
+                $('#save-product-btn').textContent = 'Simpan Perubahan Produk';
+                updateProductDetailLiveStatus();
+            } else {
+                $('#product-form-heading').textContent = `Detail Produk: ${product.name}`;
+                renderProductDetailViewer(product);
+            }
         } else {
-            $('#product-form-heading').textContent = 'Detail Produk Baru';
-            $('#delete-product-btn').classList.add('hidden');
+            $('#product-form-heading').textContent = 'Buat Produk Baru via Wawancara AI';
+            clearProductForm();
         }
 
         $('#no-product-notice').classList.toggle('hidden', hasProduct);
@@ -344,33 +454,120 @@
         }
     }
 
+    $('#edit-product-btn').addEventListener('click', () => {
+        state.editingProduct = true;
+        syncSelectedProductUI();
+        $('#product-detail-input').focus();
+    });
+
+    $('#cancel-edit-product-btn').addEventListener('click', () => {
+        state.editingProduct = false;
+        syncSelectedProductUI();
+    });
+
+    function updateProductDetailLiveStatus() {
+        const raw = $('#product-detail-input').value;
+        const statusEl = $('#product-detail-live-status');
+        const trimmed = raw.trim();
+        if (!trimmed) {
+            statusEl.textContent = '';
+            statusEl.className = 'json-status';
+            return;
+        }
+        const check = tryExtractJsonLocal(trimmed);
+        if (check.ok) {
+            statusEl.textContent = 'Terdeteksi format JSON valid (siap dirapikan & disimpan).';
+            statusEl.className = 'json-status valid';
+        } else {
+            statusEl.textContent = 'Terdeteksi format teks deskriptif (akan disimpan apa adanya).';
+            statusEl.className = 'json-status';
+        }
+    }
+
+    $('#product-detail-input').addEventListener('input', updateProductDetailLiveStatus);
+
+    $('#format-product-detail-btn').addEventListener('click', async () => {
+        const raw = $('#product-detail-input').value;
+        if (!raw.trim()) {
+            showToast('Tempel hasil dari kotak kode AI terlebih dahulu.');
+            return;
+        }
+        try {
+            const res = await apiRequest('format_product_detail', {
+                method: 'POST',
+                body: { detail_content: raw },
+            });
+            $('#product-detail-input').value = res.detail_content;
+            if (!$('#product-name').value.trim() && res.detected_name) {
+                $('#product-name').value = res.detected_name;
+            }
+            updateProductDetailLiveStatus();
+            showToast(
+                res.format === 'json'
+                    ? 'JSON detail produk berhasil diekstrak dan dirapikan.'
+                    : 'Teks deskriptif dari kotak kode berhasil diekstrak.'
+            );
+        } catch (err) {
+            showToast(err.message);
+        }
+    });
+
+    $('#reset-interview-prompt-btn').addEventListener('click', () => {
+        resetInterviewPrompt();
+        showToast('Prompt wawancara dikembalikan ke bawaan.');
+    });
+
+    $('#copy-interview-prompt-btn').addEventListener('click', async () => {
+        const text = $('#interview-prompt-preview').value.trim();
+        if (!text) return;
+        const ok = await copyToClipboard(text);
+        showToast(ok ? 'Prompt wawancara disalin.' : 'Gagal menyalin otomatis.');
+    });
+
+    async function launchProductInterview(provider) {
+        const prompt = ($('#interview-prompt-preview').value || DEFAULT_INTERVIEW_PROMPT).trim();
+        const radio = document.querySelector(`input[name="product_ai_provider"][value="${provider}"]`);
+        if (radio) radio.checked = true;
+
+        await copyToClipboard(prompt);
+
+        const encoded = encodeURIComponent(prompt);
+        const url = provider === 'claude'
+            ? `https://claude.ai/new?q=${encoded}`
+            : `https://chatgpt.com/?q=${encoded}`;
+
+        window.open(url, '_blank', 'noopener,noreferrer');
+        showToast(
+            provider === 'claude'
+                ? 'Membuka Claude untuk wawancara produk (prompt juga disalin ke clipboard).'
+                : 'Membuka ChatGPT untuk wawancara produk (prompt juga disalin ke clipboard).'
+        );
+    }
+
+    $('#interview-claude-btn').addEventListener('click', () => launchProductInterview('claude'));
+    $('#interview-chatgpt-btn').addEventListener('click', () => launchProductInterview('chatgpt'));
+
     $('#product-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const statusEl = $('#product-status');
         statusEl.textContent = '';
         statusEl.className = 'status-inline';
 
+        const providerRadio = document.querySelector('input[name="product_ai_provider"]:checked');
         const payload = {
             id: $('#product-id').value ? Number($('#product-id').value) : null,
             name: $('#product-name').value.trim(),
-            category: $('#product-category').value.trim(),
-            price: $('#product-price').value.trim(),
-            target_audience: $('#product-audience').value.trim(),
-            tone: $('#product-tone').value.trim(),
-            usp: $('#product-usp').value.trim(),
-            description: $('#product-description').value.trim(),
-            cta: $('#product-cta').value.trim(),
+            ai_provider: providerRadio ? providerRadio.value : 'claude',
+            detail_content: $('#product-detail-input').value,
         };
 
         try {
             const res = await apiRequest('save_product', { method: 'POST', body: payload });
             state.selectedProductId = res.product.id;
+            state.editingProduct = false;
             state.promptDirty = false;
             await loadWorkspace();
-            const newStatus = $('#product-status');
-            newStatus.textContent = 'Detail produk disimpan.';
-            newStatus.className = 'status-inline ok';
-            showToast('Detail produk berhasil disimpan.');
+            showToast('Detail produk berhasil disimpan ke akun.');
         } catch (err) {
             statusEl.textContent = err.message;
             statusEl.className = 'status-inline err';
@@ -386,6 +583,7 @@
         try {
             await apiRequest('delete_product', { method: 'POST', body: { id: product.id } });
             state.selectedProductId = null;
+            state.editingProduct = false;
             clearProductForm();
             await loadWorkspace();
             showToast('Produk dihapus.');
@@ -410,20 +608,16 @@
         };
 
         const lines = [
-            `Saya ingin membuat ${goalMap[goal] || goalMap.interview_strategy} untuk produk berikut:`,
+            `Saya ingin membuat ${goalMap[goal] || goalMap.interview_strategy} untuk produk "${product.name}".`,
             '',
             'DETAIL PRODUK:',
-            `- Nama Produk: ${product.name}`,
+            product.detail_content || `(Nama Produk: ${product.name})`,
         ];
 
-        if (product.category) lines.push(`- Kategori: ${product.category}`);
-        if (product.price) lines.push(`- Harga / Penawaran: ${product.price}`);
-        if (product.target_audience) lines.push(`- Target Audiens: ${product.target_audience}`);
-        if (product.usp) lines.push(`- Keunggulan Utama (USP): ${product.usp}`);
-        if (product.tone) lines.push(`- Gaya Bahasa: ${product.tone}`);
-        if (product.cta) lines.push(`- Call to Action (CTA): ${product.cta}`);
-        if (product.description) lines.push(`- Deskripsi Produk: ${product.description}`);
-        if (extra) lines.push(`- Fokus Tambahan: ${extra}`);
+        if (extra) {
+            lines.push('');
+            lines.push(`FOKUS TAMBAHAN: ${extra}`);
+        }
 
         lines.push('');
 

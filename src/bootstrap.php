@@ -121,3 +121,68 @@ function normalize_json_input(string $raw): array
         'decoded' => $decoded,
     ];
 }
+
+/**
+ * Unwraps optional markdown code fences and detects whether product detail is valid JSON or descriptive text.
+ *
+ * @return array{ok: bool, format?: string, content?: string, decoded?: array<mixed>|null, detected_name?: string, error?: string}
+ */
+function normalize_product_detail_input(string $raw): array
+{
+    $trimmed = trim($raw);
+    if ($trimmed === '') {
+        return ['ok' => false, 'error' => 'Hasil detail produk dari AI tidak boleh kosong.'];
+    }
+
+    $unwrapped = $trimmed;
+    if (preg_match('/^```[a-zA-Z0-9_-]*\s*\R([\s\S]*?)\R```$/', $trimmed, $matches)) {
+        $unwrapped = trim($matches[1]);
+    } elseif (preg_match('/```(?:json)?\s*\R([\s\S]*?)\R```/i', $trimmed, $matches)) {
+        $candidate = trim($matches[1]);
+        if ($candidate !== '') {
+            $unwrapped = $candidate;
+        }
+    }
+
+    if ($unwrapped === '') {
+        return ['ok' => false, 'error' => 'Isi kotak kode detail produk masih kosong.'];
+    }
+
+    $decoded = json_decode($unwrapped, true);
+    if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+        $pretty = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $detectedName = '';
+        foreach (['nama_produk', 'product_name', 'nama', 'name', 'produk', 'title', 'judul'] as $key) {
+            if (!empty($decoded[$key]) && is_string($decoded[$key])) {
+                $detectedName = trim($decoded[$key]);
+                break;
+            }
+        }
+        return [
+            'ok' => true,
+            'format' => 'json',
+            'content' => $pretty !== false ? $pretty : $unwrapped,
+            'decoded' => $decoded,
+            'detected_name' => $detectedName,
+        ];
+    }
+
+    $detectedName = '';
+    foreach (preg_split('/\R/', $unwrapped) ?: [] as $line) {
+        $clean = trim(preg_replace('/^[#*\-\s]+/', '', $line) ?? '');
+        if ($clean !== '') {
+            if (preg_match('/^(?:nama\s*produk|produk|name)\s*:\s*(.+)$/i', $clean, $m)) {
+                $detectedName = trim($m[1]);
+            }
+            break;
+        }
+    }
+
+    return [
+        'ok' => true,
+        'format' => 'text',
+        'content' => $unwrapped,
+        'decoded' => null,
+        'detected_name' => $detectedName,
+    ];
+}

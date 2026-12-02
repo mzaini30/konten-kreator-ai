@@ -14,7 +14,7 @@ $csrf = csrf_token();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Studio Konten AI — Produk &amp; Arsip JSON</title>
-    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/style.css?v=3">
 </head>
 <body>
     <div id="app"
@@ -51,7 +51,7 @@ $csrf = csrf_token();
                     <button type="button" class="seg-tab" data-auth-mode="register" role="tab" aria-selected="false">Daftar Akun</button>
                 </div>
 
-                <form id="auth-form" novalidate>
+                <form id="auth-form" class="form-stack" novalidate>
                     <div class="field">
                         <label for="auth-username">Username</label>
                         <input id="auth-username" name="username" type="text" autocomplete="username" placeholder="contoh: kreator_muda" required>
@@ -109,7 +109,7 @@ $csrf = csrf_token();
 
                             <div class="search-box">
                                 <label for="product-search" class="sr-only">Cari produk</label>
-                                <input id="product-search" type="search" placeholder="Cari nama atau kategori...">
+                                <input id="product-search" type="search" placeholder="Cari produk atau isi detail...">
                             </div>
 
                             <div id="product-list" class="product-list" role="list"></div>
@@ -117,64 +117,96 @@ $csrf = csrf_token();
 
                         <!-- Area Detail & AI Prompt -->
                         <div class="studio-main">
-                            <!-- Card 1: Detail Produk -->
+                            <!-- Card 1: Detail Produk (Wawancara AI & Hasil Tersimpan) -->
                             <section class="panel" aria-labelledby="product-form-heading">
                                 <div class="panel-header">
                                     <div>
                                         <span class="step-label">Langkah 1</span>
-                                        <h2 id="product-form-heading">Detail Produk</h2>
+                                        <h2 id="product-form-heading">Buat Produk Baru via Wawancara AI</h2>
                                     </div>
                                     <div class="panel-actions">
+                                        <button type="button" id="edit-product-btn" class="btn btn-ghost btn-sm hidden">Edit Detail</button>
+                                        <button type="button" id="cancel-edit-product-btn" class="btn btn-ghost btn-sm hidden">Batal Edit</button>
                                         <button type="button" id="delete-product-btn" class="btn btn-danger-outline btn-sm hidden">Hapus Produk</button>
                                     </div>
                                 </div>
 
-                                <form id="product-form" class="form-grid">
+                                <!-- Tampilan Produk Tersimpan -->
+                                <div id="product-view-wrap" class="hidden">
+                                    <div class="content-card-meta product-view-meta">
+                                        <span id="product-view-provider" class="provider-tag claude">Claude</span>
+                                        <span id="product-view-format" class="format-badge">JSON</span>
+                                        <span id="product-view-updated"></span>
+                                    </div>
+                                    <div id="product-detail-viewer" class="product-detail-viewer"></div>
+                                </div>
+
+                                <!-- Tampilan Wawancara AI untuk Produk Baru / Form Simpan -->
+                                <div id="product-interview-wrap">
+                                    <p class="muted interview-lead">
+                                        Pilih salah satu AI di bawah ini. AI akan mewawancarai Anda untuk menggali detail produk, lalu menuliskan hasilnya di dalam kotak kode (JSON atau deskriptif) untuk disimpan di akun ini.
+                                    </p>
+
+                                    <div class="ai-launch-bar">
+                                        <button type="button" id="interview-claude-btn" class="btn btn-claude">
+                                            Wawancara di Claude
+                                        </button>
+                                        <button type="button" id="interview-chatgpt-btn" class="btn btn-chatgpt">
+                                            Wawancara di ChatGPT
+                                        </button>
+                                    </div>
+
+                                    <details class="prompt-disclosure">
+                                        <summary>Lihat / ubah prompt wawancara produk</summary>
+                                        <div class="field" style="margin-top: 10px;">
+                                            <div class="label-row">
+                                                <label for="interview-prompt-preview">Prompt Wawancara Produk</label>
+                                                <div class="label-actions">
+                                                    <button type="button" id="reset-interview-prompt-btn" class="btn-link">Reset Default</button>
+                                                    <button type="button" id="copy-interview-prompt-btn" class="btn-link">Salin Prompt</button>
+                                                </div>
+                                            </div>
+                                            <textarea id="interview-prompt-preview" rows="7" class="mono-input"></textarea>
+                                        </div>
+                                    </details>
+                                </div>
+
+                                <form id="product-form" class="form-grid product-save-form">
                                     <input type="hidden" id="product-id" name="id" value="">
 
-                                    <div class="field span-2">
-                                        <label for="product-name">Nama Produk / Brand <span class="req">*</span></label>
-                                        <input id="product-name" name="name" type="text" placeholder="contoh: Kopi Susu Gula Aren Botolan 1L" required>
+                                    <div class="field">
+                                        <label for="product-name">Nama Produk <span class="muted-inline">(otomatis dari JSON jika ada)</span></label>
+                                        <input id="product-name" name="name" type="text" placeholder="contoh: Kopi Susu Gula Aren 1L">
                                     </div>
 
                                     <div class="field">
-                                        <label for="product-category">Kategori / Niche</label>
-                                        <input id="product-category" name="category" type="text" placeholder="contoh: F&amp;B / Minuman">
-                                    </div>
-
-                                    <div class="field">
-                                        <label for="product-price">Harga / Penawaran</label>
-                                        <input id="product-price" name="price" type="text" placeholder="contoh: Rp65.000 (beli 2 gratis ongkir)">
-                                    </div>
-
-                                    <div class="field">
-                                        <label for="product-audience">Target Audiens</label>
-                                        <input id="product-audience" name="target_audience" type="text" placeholder="contoh: Pekerja kantoran usia 22–35 tahun">
-                                    </div>
-
-                                    <div class="field">
-                                        <label for="product-tone">Gaya Bahasa Konten</label>
-                                        <input id="product-tone" name="tone" type="text" placeholder="contoh: Santai, akrab, tidak menggurui">
+                                        <label>Hasil Dari AI</label>
+                                        <div class="provider-switch" role="radiogroup" aria-label="Sumber AI Detail Produk">
+                                            <label class="provider-option">
+                                                <input type="radio" name="product_ai_provider" value="claude" checked>
+                                                <span>Claude</span>
+                                            </label>
+                                            <label class="provider-option">
+                                                <input type="radio" name="product_ai_provider" value="chatgpt">
+                                                <span>ChatGPT</span>
+                                            </label>
+                                        </div>
                                     </div>
 
                                     <div class="field span-2">
-                                        <label for="product-usp">Keunggulan Utama (USP)</label>
-                                        <input id="product-usp" name="usp" type="text" placeholder="contoh: 100% arabika lokal, tahan 5 hari di kulkas, tanpa pemanis buatan">
-                                    </div>
-
-                                    <div class="field span-2">
-                                        <label for="product-description">Deskripsi Lengkap Produk</label>
-                                        <textarea id="product-description" name="description" rows="3" placeholder="Jelaskan manfaat, varian, cara pakai, atau konteks produk agar prompt AI lebih akurat..."></textarea>
-                                    </div>
-
-                                    <div class="field span-2">
-                                        <label for="product-cta">Call to Action (CTA)</label>
-                                        <input id="product-cta" name="cta" type="text" placeholder="contoh: Pesan lewat link WhatsApp di bio sebelum jam 15.00">
+                                        <div class="label-row">
+                                            <label for="product-detail-input">Tempel Hasil Detail Produk dari Kotak Kode AI <span class="req">*</span></label>
+                                            <div class="label-actions">
+                                                <button type="button" id="format-product-detail-btn" class="btn-link">Ekstrak &amp; Rapikan</button>
+                                            </div>
+                                        </div>
+                                        <textarea id="product-detail-input" name="detail_content" rows="8" class="mono-input" placeholder='Tempel isi kotak kode dari Claude atau ChatGPT di sini (format JSON atau deskriptif, boleh termasuk ``` ... ```).' required></textarea>
+                                        <div id="product-detail-live-status" class="json-status"></div>
                                     </div>
 
                                     <div class="form-footer span-2">
                                         <div id="product-status" class="status-inline" role="status"></div>
-                                        <button type="submit" id="save-product-btn" class="btn btn-primary">Simpan Detail Produk</button>
+                                        <button type="submit" id="save-product-btn" class="btn btn-primary">Simpan Produk ke Akun</button>
                                     </div>
                                 </form>
                             </section>
@@ -389,6 +421,6 @@ $csrf = csrf_token();
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-    <script src="assets/app.js"></script>
+    <script src="assets/app.js?v=3"></script>
 </body>
 </html>

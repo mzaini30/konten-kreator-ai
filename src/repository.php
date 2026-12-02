@@ -6,17 +6,24 @@ use RedBeanPHP\R;
 
 function product_to_array(object $product): array
 {
+    $detailContent = (string) ($product->detail_content ?? '');
+    $detailFormat = (string) ($product->detail_format ?? 'text');
+    $parsedDetail = null;
+    if ($detailFormat === 'json' && $detailContent !== '') {
+        $decoded = json_decode($detailContent, true);
+        if (is_array($decoded)) {
+            $parsedDetail = $decoded;
+        }
+    }
+
     return [
         'id' => (int) $product->id,
         'user_id' => (int) $product->user_id,
         'name' => (string) $product->name,
-        'category' => (string) $product->category,
-        'price' => (string) $product->price,
-        'target_audience' => (string) $product->target_audience,
-        'usp' => (string) $product->usp,
-        'description' => (string) $product->description,
-        'tone' => (string) $product->tone,
-        'cta' => (string) $product->cta,
+        'ai_provider' => (string) ($product->ai_provider ?: 'claude'),
+        'detail_format' => $detailFormat,
+        'detail_content' => $detailContent,
+        'parsed_detail' => $parsedDetail,
         'created_at' => (string) $product->created_at,
         'updated_at' => (string) $product->updated_at,
     ];
@@ -51,8 +58,8 @@ function get_user_products(int $userId, string $search = ''): array
         $like = '%' . mb_strtolower($search) . '%';
         $beans = R::find(
             'product',
-            'user_id = ? AND (LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(description) LIKE ?) ORDER BY updated_at DESC, id DESC',
-            [$userId, $like, $like, $like]
+            'user_id = ? AND (LOWER(name) LIKE ? OR LOWER(detail_content) LIKE ?) ORDER BY updated_at DESC, id DESC',
+            [$userId, $like, $like]
         );
     } else {
         $beans = R::find('product', 'user_id = ? ORDER BY updated_at DESC, id DESC', [$userId]);
@@ -86,9 +93,22 @@ function get_user_product(int $userId, int $productId): ?object
  */
 function save_product(int $userId, array $input, ?int $productId = null): array
 {
+    $provider = strtolower(trim((string) ($input['ai_provider'] ?? 'claude')));
+    if (!in_array($provider, ['claude', 'chatgpt'], true)) {
+        return ['ok' => false, 'error' => 'Sumber AI harus Claude atau ChatGPT.'];
+    }
+
+    $normalized = normalize_product_detail_input((string) ($input['detail_content'] ?? ''));
+    if (!$normalized['ok']) {
+        return ['ok' => false, 'error' => $normalized['error']];
+    }
+
     $name = trim((string) ($input['name'] ?? ''));
+    if ($name === '' && !empty($normalized['detected_name'])) {
+        $name = (string) $normalized['detected_name'];
+    }
     if ($name === '') {
-        return ['ok' => false, 'error' => 'Nama produk wajib diisi.'];
+        return ['ok' => false, 'error' => 'Nama produk wajib diisi (atau sertakan field nama produk di JSON).'];
     }
 
     if ($productId !== null && $productId > 0) {
@@ -103,13 +123,9 @@ function save_product(int $userId, array $input, ?int $productId = null): array
     }
 
     $product->name = $name;
-    $product->category = trim((string) ($input['category'] ?? ''));
-    $product->price = trim((string) ($input['price'] ?? ''));
-    $product->target_audience = trim((string) ($input['target_audience'] ?? ''));
-    $product->usp = trim((string) ($input['usp'] ?? ''));
-    $product->description = trim((string) ($input['description'] ?? ''));
-    $product->tone = trim((string) ($input['tone'] ?? ''));
-    $product->cta = trim((string) ($input['cta'] ?? ''));
+    $product->ai_provider = $provider;
+    $product->detail_format = $normalized['format'];
+    $product->detail_content = $normalized['content'];
     $product->updated_at = now_iso();
 
     R::store($product);

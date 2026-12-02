@@ -172,6 +172,22 @@ switch ($action) {
         }
         json_response(['ok' => true]);
 
+    case 'format_product_detail':
+        $user = current_user();
+        if (!$user) {
+            json_response(['ok' => false, 'error' => 'Silakan login terlebih dahulu.'], 401);
+        }
+        $check = normalize_product_detail_input((string) ($input['detail_content'] ?? ''));
+        if (!$check['ok']) {
+            json_response(['ok' => false, 'error' => $check['error']], 422);
+        }
+        json_response([
+            'ok' => true,
+            'format' => $check['format'],
+            'detail_content' => $check['content'],
+            'detected_name' => $check['detected_name'] ?? '',
+        ]);
+
     case 'format_json':
         $user = current_user();
         if (!$user) {
